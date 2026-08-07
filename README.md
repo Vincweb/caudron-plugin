@@ -18,9 +18,12 @@ attendue et sait auditer le code contre elle, sans dépendre d'aucun chemin ext�
 
 | Commande | Rôle |
 | -------- | ---- |
+| `/caudron-plugin:diff-audit` | **Les changements en cours** — conformité + achèvement de la tâche |
 | `/caudron-plugin:architecture-audit` | Structure, isolation des couches, inférence Hono RPC, validation Zod, filtrage par vault |
 | `/caudron-plugin:clean-code-audit` | Nommage, fonctions, gestion d'erreurs, TypeScript strict, commentaires, code smells |
 | `/caudron-plugin:design-audit` | Boutons, formulaires, chargement, erreurs, modales, états vides, accessibilité |
+
+Les trois derniers auditent un projet entier. `diff-audit` n'audite que ce qui vient d'être écrit, s'appuie sur leurs grilles pour les seuls domaines touchés, et ajoute la question qu'aucune grille ne pose : **la tâche est-elle vraiment finie ?** Sa description invite à la lancer en fin de tâche sans qu'on ait à la demander.
 
 ### Agents
 
