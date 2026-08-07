@@ -36,6 +36,9 @@ Ne charger que les domaines concernés par le diff :
 | `src/hooks/`, `src/services/`, `src/contexts/`, `netlify/` | Architecture | `${CLAUDE_PLUGIN_ROOT}/skills/architecture-audit/SKILL.md` |
 | `src/components/`, `src/pages/`, `src/layouts/` | Design | `${CLAUDE_PLUGIN_ROOT}/skills/design-audit/SKILL.md` |
 | Tout fichier TypeScript | Clean code | `${CLAUDE_PLUGIN_ROOT}/skills/clean-code-audit/SKILL.md` |
+| `tsconfig.json`, `package.json`, `eslint.config.*`, `knip.json`, `.prettierrc*`, `.husky/` | Configuration et outillage — grilles `CFG-*`, `TE-*`, `TL-*` | `${CLAUDE_PLUGIN_ROOT}/skills/architecture-audit/SKILL.md` |
+
+Un diff qui touche un fichier de configuration mérite une attention particulière : une option retirée du `tsconfig` ou un `ignore` ajouté à Knip désactive silencieusement une règle pour tout le projet, bien au-delà des lignes changées.
 
 Sur un diff qui dépasse quelques fichiers, déléguer aux agents `architecture-auditor`, `design-auditor` et `clean-code-auditor` **en parallèle**, en leur donnant la liste exacte des fichiers à auditer. Ils sont read-only et rendent un diagnostic sourcé.
 
@@ -60,7 +63,7 @@ Court par construction — un audit de diff qui produit trois pages n'est pas lu
 1. **Verdict** : la tâche est-elle livrable en l'état ? Une phrase.
 2. **Bloquants** — ce qui doit être corrigé avant de rendre la main : demande non traitée, check qui échoue, régression, violation HIGH.
 3. **À corriger** — violations MEDIUM/LOW avec `fichier:ligne` et l'action.
-4. **Écarts assumés** — ce qui dévie d'un blueprint mais est justifié ici, avec la justification. Un écart tu ne peux pas justifier est un bloquant, pas un écart.
+4. **Écarts assumés** — ce qui dévie d'un blueprint mais est justifié ici, avec la justification. Un écart que tu ne peux pas justifier est un bloquant, pas un écart.
 
 Ne rien signaler qui préexistait au diff : le périmètre est ce qui vient d'être écrit. Un défaut préexistant croisé au passage se mentionne en une ligne, hors du rapport.
 

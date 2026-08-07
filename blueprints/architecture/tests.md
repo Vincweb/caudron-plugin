@@ -1,31 +1,77 @@
-# Tests E2E
+# Tests
 
-Architecture des tests end-to-end avec Playwright.
+Trois niveaux, deux outils, des rôles qui ne se recouvrent pas.
 
 ## Stack
 
-- **Playwright** pour les tests E2E
-- **Bun** comme runtime
-- Pas de framework de test unitaire (tout est E2E)
+| Niveau | Outil | Ce qu'il couvre | Commande |
+| ------ | ----- | --------------- | -------- |
+| Unitaire | **Vitest** + `@vitest/coverage-v8` | Logique pure de `services/`, helpers, transformations | `bun run test` |
+| Composants | **Vitest** + `@testing-library/react` | Rendu, interactions, états d'un composant isolé | `bun run test` |
+| Bout en bout | **Playwright** | Parcours réels à travers l'app authentifiée | `bun run test:e2e` |
+
+⚠️ **`test` lance Vitest, `test:e2e` lance Playwright.** C'est `test` qui entre dans `check` : la suite unitaire tourne en secondes et sans serveur, l'E2E demande une app démarrée et n'a pas sa place dans une boucle de développement.
+
+### Pourquoi pas tout en E2E
+
+Un parcours E2E qui échoue dit que *quelque chose* est cassé, rarement quoi. Il est lent, dépend d'un serveur et d'un état, et se met à échouer pour des raisons étrangères au bug. La logique métier pure — calculs, parsing, agrégations, règles de validation — se teste en millisecondes avec Vitest, et l'échec pointe la fonction.
+
+Règle de partage : **si une fonction n'a besoin ni du DOM ni du réseau, elle se teste unitairement.** L'E2E est réservé à ce que seul un vrai navigateur peut vérifier.
 
 ## Structure
 
-```
+```text
 tests/
-├── pages/          # Tests par page (miroir de src/pages/)
-├── seed/           # Création/suppression de données via API
-├── services/       # Authentification (token JWT)
-└── utils/          # Helpers (auth-headers, inject-token)
+├── services/       # Tests unitaires de la logique pure (miroir de src/services/)
+├── components/     # Tests de composants (testing-library)
+├── hooks/          # Tests de hooks
+└── e2e/
+    ├── pages/      # Parcours par page (miroir de src/pages/)
+    ├── seed/       # Création/suppression de données via API
+    └── utils/      # Helpers (auth-headers, inject-token)
 ```
 
-Les fichiers de test suivent la structure du frontend : `pages/{domaine}/{action}.spec.ts`.
+Unitaires en `*.test.ts` / `*.test.tsx`, E2E en `*.spec.ts`.
+
+⚠️ **Le suffixe seul ne sépare rien** : les globs par défaut des deux outils ramassent `test` **et** `spec`. Sans les deux lignes ci-dessous, Playwright exécute les tests unitaires et Vitest tente d'exécuter les parcours E2E — chacun échouant sur les fichiers de l'autre.
+
+```typescript
+// playwright.config.ts
+testDir: './tests/e2e'
+
+// vitest.config.ts
+test: { include: ['tests/**/*.test.{ts,tsx}'] }
+```
+
+## Couverture
+
+```typescript
+// vitest.config.ts
+export default defineConfig({
+  test: {
+    include: ['tests/**/*.test.{ts,tsx}'],
+    environment: 'jsdom',
+    coverage: {
+      provider: 'v8',
+      include: ['src/services/**', 'src/lib/**'],
+      thresholds: { lines: 80, functions: 80, branches: 70 },
+    },
+  },
+})
+```
+
+`environment: 'jsdom'` exige la devDependency `jsdom` — sans elle, Vitest échoue au démarrage sur les tests de composants.
+
+Le seuil porte sur **la logique pure**, pas sur `src/` entier : viser un pourcentage global pousse à écrire des tests de composants sans valeur pour faire monter le chiffre. `services/` et `lib/` sont testables sans effort et c'est là que vivent les bugs de calcul.
+
+Un seuil qui n'échoue pas le build n'est pas un seuil. `bun run test:coverage` doit sortir en erreur sous la barre.
 
 ## Configuration Playwright
 
 ```typescript
 // playwright.config.ts
 export default defineConfig({
-  testDir: './tests',
+  testDir: './tests/e2e',
   fullyParallel: true,
   use: {
     baseURL: process.env.BASE_URL || 'http://localhost:8888',
@@ -110,16 +156,19 @@ test.afterAll(async ({ browser }) => {
 ## Commandes
 
 ```bash
-bun run test                    # Tous les tests
-bun run test:ui                 # Interface Playwright UI
-bun run test:headed             # Navigateur visible
-bun run test:debug              # Mode debug
-bun run test:chromium           # Chromium uniquement
+bun run test                    # Suite unitaire (Vitest) — entre dans `check`
+bun run test:watch              # Vitest en continu pendant le développement
+bun run test:coverage           # Vitest + seuils de couverture
+bun run test:e2e                # Suite Playwright — serveur de dev requis
+bun run test:e2e -- --ui        # Interface Playwright
+bun run test:e2e -- --headed    # Navigateur visible
 ```
 
-## Couverture
+## Portée de la suite E2E
 
-Les tests de parcours complets (flows) sont intégrés dans les fichiers de test de leur domaine respectif. Les préoccupations UI transversales (responsive) sont testées dans le contexte réel de chaque page via les deux projets Playwright (Desktop Chrome + Mobile Safari).
+Les parcours complets vivent dans le fichier de test de leur domaine plutôt que dans un fichier « flows » à part. Les préoccupations transversales (responsive) sont vérifiées dans le contexte réel de chaque page via les deux projets Playwright (Desktop Chrome + Mobile Safari), pas dans une suite dédiée.
+
+Garder cette suite courte est un objectif en soi : chaque parcours ajouté allonge le temps avant de savoir si le code marche. Ce qu'un test unitaire peut couvrir n'a rien à faire ici.
 
 ---
 

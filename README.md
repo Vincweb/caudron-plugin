@@ -19,7 +19,7 @@ attendue et sait auditer le code contre elle, sans dépendre d'aucun chemin ext�
 | Commande | Rôle |
 | -------- | ---- |
 | `/caudron-plugin:diff-audit` | **Les changements en cours** — conformité + achèvement de la tâche |
-| `/caudron-plugin:architecture-audit` | Structure, isolation des couches, inférence Hono RPC, validation Zod, filtrage par vault |
+| `/caudron-plugin:architecture-audit` | Structure, isolation des couches, inférence Hono RPC, filtrage par vault — plus rigueur du `tsconfig`, stratégie de tests et outillage |
 | `/caudron-plugin:clean-code-audit` | Nommage, fonctions, gestion d'erreurs, TypeScript strict, commentaires, code smells |
 | `/caudron-plugin:design-audit` | Boutons, formulaires, chargement, erreurs, modales, états vides, accessibilité |
 
@@ -31,7 +31,7 @@ Trois auditeurs spécialisés, tous **read-only** (`Read`, `Grep`, `Glob`, `Bash
 
 | Agent | Domaine |
 | ----- | ------- |
-| `architecture-auditor` | `FE-*`, `BE-*`, `TY-*`, `CD-*` |
+| `architecture-auditor` | `FE-*`, `BE-*`, `TY-*`, `CD-*`, `CFG-*` (tsconfig), `TE-*` (tests), `TL-*` (outillage) |
 | `design-auditor` | `BTN-*`, `FRM-*`, `LD-*`, `ERR-*`, `MDL-*`, `EMP-*`, `CRD-*` |
 | `clean-code-auditor` | `NM-*`, `FN-*`, `EH-*`, `TS-*`, `CM-*`, `PR-*`, `CS-*` |
 

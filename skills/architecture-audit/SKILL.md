@@ -1,6 +1,6 @@
 ---
 name: architecture-audit
-description: Audite l'architecture d'un projet web React/Hono contre l'architecture cible Caudron — structure des dossiers, isolation des couches (hooks, contexts, services, composants), inférence de types Hono RPC, validation Zod, filtrage par vault. Utiliser quand on demande un audit d'architecture, une revue de structure, ou une vérification des conventions architecturales du projet.
+description: Audite l'architecture d'un projet web React/Hono contre l'architecture cible Caudron — structure des dossiers, isolation des couches, inférence de types Hono RPC, validation Zod, filtrage par vault, plus la rigueur du tsconfig, la stratégie de tests et l'outillage (ESLint typé, Knip, couverture, hook pre-commit). Utiliser quand on demande un audit d'architecture, une revue de structure, une vérification des conventions, ou un état des lieux de l'outillage et de la configuration du projet.
 ---
 
 # Skill: Architecture Audit
@@ -18,6 +18,8 @@ Lire les blueprints de référence embarqués dans le plugin :
 - `${CLAUDE_PLUGIN_ROOT}/blueprints/architecture/frontend.md`
 - `${CLAUDE_PLUGIN_ROOT}/blueprints/architecture/backend.md`
 - `${CLAUDE_PLUGIN_ROOT}/blueprints/architecture/typing.md`
+- `${CLAUDE_PLUGIN_ROOT}/blueprints/architecture/tools.md`
+- `${CLAUDE_PLUGIN_ROOT}/blueprints/architecture/tests.md`
 
 Les chemins de code audités (`src/`, `netlify/`) sont relatifs à la racine du projet analysé.
 
@@ -70,6 +72,62 @@ Sur un projet de taille non triviale, déléguer à l'agent `architecture-audito
 | CD-001 | Named exports uniquement | LOW | Chercher `export default` (exception: pages pour React.lazy) |
 | CD-002 | Pas d'any explicite | HIGH | Chercher `: any`, `as any`, `<any>` dans tous les fichiers TS |
 | CD-003 | Code en anglais | LOW | Vérifier noms de variables/fonctions en français |
+
+### Configuration TypeScript (CFG-*)
+
+`strict: true` n'active que huit options. Les cinq suivantes n'en font pas partie et sont celles qui attrapent ce que « strict » laisse passer. Toutes se lisent dans `tsconfig.json`.
+
+| ID | Règle | Sévérité | Pattern de Détection |
+| -- | ----- | -------- | -------------------- |
+| CFG-001 | `strict: true` | CRITICAL | `compilerOptions.strict` absent ou `false` |
+| CFG-002 | `noUncheckedIndexedAccess` | HIGH | Option absente — `arr[0]` et `map[clé]` sont typés comme toujours présents |
+| CFG-003 | `verbatimModuleSyntax` | MEDIUM | Option absente — les `import type` ne sont pas imposés |
+| CFG-004 | `exactOptionalPropertyTypes` | MEDIUM | Option absente — `prop?: T` et `T \| undefined` restent confondus |
+| CFG-005 | `noImplicitOverride` | LOW | Option absente |
+| CFG-006 | `noPropertyAccessFromIndexSignature` | LOW | Option absente |
+| CFG-007 | `noUnusedLocals` + `noUnusedParameters` + `noImplicitReturns` + `noFallthroughCasesInSwitch` | MEDIUM | L'une des quatre absente |
+| CFG-008 | Config unique à la racine | MEDIUM | Présence de `tsconfig.app.json` / `tsconfig.node.json` — deux configs divergent |
+
+### Tests (TE-*)
+
+| ID | Règle | Sévérité | Pattern de Détection |
+| -- | ----- | -------- | -------------------- |
+| TE-001 | Framework de test unitaire | HIGH | `vitest` absent des devDependencies — tout tester en E2E laisse la logique pure sans filet |
+| TE-002 | `test` = unitaire, `test:e2e` = bout en bout | HIGH | `scripts.test` qui lance `playwright` : `check` embarque alors une suite lente exigeant un serveur |
+| TE-003 | Outil de couverture | MEDIUM | `@vitest/coverage-v8` absent des devDependencies |
+| TE-004 | Seuils de couverture qui échouent | MEDIUM | `coverage.thresholds` absent de la config Vitest — un seuil qui n'échoue pas n'est pas un seuil |
+| TE-005 | Couverture ciblée sur la logique pure | LOW | `coverage.include` absent ou couvrant `src/` entier au lieu de `services/` et `lib/` |
+| TE-006 | Tests de composants | LOW | `@testing-library/react` absent alors que le projet a des composants |
+| TE-007 | Suite unitaire non vide | HIGH | Aucun fichier `*.test.ts` / `*.test.tsx` alors que `src/services/` existe |
+
+### Outillage (TL-*)
+
+Un outil manquant ne produit aucune erreur : le projet compile et la règle qu'il aurait fait respecter n'existe simplement pas. C'est le seul domaine où l'audit doit chercher une **absence**.
+
+| ID | Règle | Sévérité | Pattern de Détection |
+| -- | ----- | -------- | -------------------- |
+| TL-001 | ESLint configuré | HIGH | Absence de `eslint.config.*` à la racine, ou `eslint` absent des devDependencies |
+| TL-002 | Linting TypeScript typé actif | HIGH | `eslint.config.*` sans `typescript-eslint` / `tseslint` — **lire la config, pas le `package.json`** : le package installé mais non branché ne lint rien |
+| TL-003 | Prettier configuré | MEDIUM | Absence de `.prettierrc*` / clé `prettier`, ou `prettier` absent des devDependencies |
+| TL-004 | Knip pour le code mort | MEDIUM | `knip` absent des devDependencies, ou absence de `knip.json` / clé `knip` |
+| TL-005 | Script `check` | HIGH | `scripts.check` absent du `package.json` |
+| TL-006 | `check` couvre lint + types + build + tests | MEDIUM | `scripts.check` qui n'enchaîne pas `lint`, `typecheck`, `build` et `test` |
+| TL-007 | Script `deep-check` | MEDIUM | `scripts.deep-check` absent — il ajoute `format` et `knip`, que `check` ne lance pas |
+| TL-008 | Vérification automatique avant commit | MEDIUM | Absence de `.husky/pre-commit` (ou équivalent), ou `scripts.prepare` sans `husky` |
+| TL-009 | Formateur Tailwind | LOW | `prettier-plugin-tailwindcss` absent alors que le projet utilise Tailwind |
+| TL-010 | Preset `strictTypeChecked` | HIGH | `tseslint.configs.*` étendu autrement qu'en `strictTypeChecked`. ⚠️ `js.configs.recommended` fait partie de la config attendue — ne pas le confondre |
+| TL-011 | Garde-fou de taille outillé | MEDIUM | Absence de règle `max-lines` dans `eslint.config.*` — sans elle, PR-001 et CS-004 reposent sur la relecture |
+| TL-012 | `max-lines` sans exemption | MEDIUM | Bloc de config qui remet `'max-lines': 'off'` sur un dossier — une exemption est une règle qu'on a cessé d'appliquer |
+| TL-013 | Désactivations groupées | LOW | Plus de 3 commentaires `eslint-disable` pour la même règle : elle se désactive une fois dans la config, avec sa raison |
+| TL-014 | `security` branché dans `deep-check` | MEDIUM | `scripts.security` défini mais absent de `deep-check` — un script que rien n'appelle ne protège de rien |
+| TL-015 | `security` **hors** du hook pre-commit | LOW | `.husky/pre-commit` qui lance `security` ou `deep-check` : une faille amont bloquerait tous les commits |
+| TL-016 | `trailingComma: "all"` | LOW | `.prettierrc` avec `"es5"` — diffs plus bruyants pour rien |
+| TL-017 | Knip en fichier dédié avec `$schema` | LOW | Config inline dans `package.json` au lieu de `knip.json` |
+| TL-018 | `ignore` Knip justifiés | MEDIUM | Entrée dans `knip.ignore` / `ignoreDependencies` sans commentaire disant **pourquoi Knip se trompe** |
+| TL-019 | `.editorconfig` | LOW | Fichier absent à la racine |
+| TL-020 | Version du runtime figée | LOW | `engines` absent du `package.json` (ou pas de `.nvmrc` / `.node-version`) |
+| TL-021 | Mises à jour de dépendances automatisées | LOW | Ni `.github/dependabot.yml` ni config Renovate — `security` détecte, personne ne corrige |
+| TL-022 | CI de vérification | LOW | Aucun workflow lançant `deep-check`. Facultatif en solo avec build à chaque push ; utile pour valider sur un environnement propre |
 
 ## Commandes de Détection
 
@@ -190,6 +248,63 @@ grep -rE "^export default" src/ netlify/ --include="*.ts" --include="*.tsx" | gr
 grep -rE "(: any|as any|<any>)" src/ netlify/ --include="*.ts" --include="*.tsx"
 ```
 
+### TL-001 / TL-003 / TL-004 : présence des outils
+
+```bash
+ls eslint.config.* .prettierrc* knip.json 2>/dev/null
+jq -r '[.devDependencies,.dependencies|objects|keys[]]|map(select(test("eslint|prettier|knip")))|sort|join(" ")' package.json
+```
+
+### TL-002 : linting TypeScript réellement branché
+
+```bash
+# La config fait foi, pas la dépendance : le package peut être installé sans être utilisé
+grep -E "typescript-eslint|tseslint|@typescript-eslint" eslint.config.*
+```
+
+### TL-005 / TL-006 / TL-007 / TL-008 : scripts et hook
+
+```bash
+jq -r '.scripts | to_entries[] | select(.key|test("^(check|deep-check|lint|typecheck|format|knip|test|prepare)$")) | "\(.key): \(.value)"' package.json
+ls -la .husky/ 2>/dev/null
+```
+
+### TL-010 / TL-011 / TL-012 : preset et garde-fou de taille
+
+```bash
+# Cibler tseslint uniquement : `js.configs.recommended` est attendu dans la config canonique
+grep -nE "tseslint\.configs\.[a-zA-Z]+" eslint.config.*
+grep -nE "max-lines" eslint.config.*        # présence, seuil, et tout 'off'
+```
+
+### CFG-001 à CFG-008 : options du compilateur
+
+```bash
+jq -r '.compilerOptions | to_entries[] | select(.key|test("strict|noUnused|noImplicit|noUnchecked|exactOptional|noFallthrough|verbatim|noProperty")) | "\(.key)=\(.value)"' tsconfig.json
+ls tsconfig*.json          # CFG-008 : plus d'un fichier = configs séparées
+```
+
+### TE-001 à TE-007 : tests et couverture
+
+```bash
+jq -r '[(.devDependencies//{})|keys[]|select(test("vitest|playwright|testing-library|coverage"))]|join(" ")' package.json
+jq -r '.scripts|to_entries[]|select(.key|test("^test"))|"\(.key): \(.value)"' package.json
+grep -nE "thresholds|coverage" vitest.config.* vite.config.* 2>/dev/null
+find . -name "*.test.ts" -o -name "*.test.tsx" | grep -v node_modules | wc -l
+```
+
+### TL-013 : désactivations répétées
+
+```bash
+grep -rhoE "eslint-disable[a-z-]* +[@a-z/-]+" src/ netlify/ | sort | uniq -c | sort -rn | head
+```
+
+### Fichiers qui dépassent le seuil
+
+```bash
+find src/ netlify/ -name "*.ts" -o -name "*.tsx" | xargs wc -l | sort -rn | head -20
+```
+
 ## Classification des Sévérités
 
 | Sévérité | Critères |
@@ -204,7 +319,7 @@ grep -rE "(: any|as any|<any>)" src/ netlify/ --include="*.ts" --include="*.tsx"
 Le rapport généré doit inclure :
 
 1. **Résumé** — Totaux par sévérité
-2. **Violations par catégorie** — FE-*, BE-*, TY-*, CD-* avec fichier, ligne, description
+2. **Violations par catégorie** — FE-*, BE-*, TY-*, CD-*, CFG-*, TE-*, TL-* avec fichier, ligne, description
 3. **Tâches recommandées** — Actions de remédiation priorisées
 4. **Couverture des règles** — Status PASS/FAIL par règle
 

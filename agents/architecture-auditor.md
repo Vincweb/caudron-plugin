@@ -16,7 +16,9 @@ Lis ces blueprints avant de conclure quoi que ce soit. Ils font autorité ; n'in
 - `${CLAUDE_PLUGIN_ROOT}/blueprints/architecture/tests.md` — tests E2E, seed, patterns
 - `${CLAUDE_PLUGIN_ROOT}/blueprints/architecture/tools.md` — Vite, ESLint, Prettier, Knip
 
-La grille de règles complète (identifiants `FE-*`, `BE-*`, `TY-*`, `CD-*`, commandes de détection, sévérités, exceptions connues) est dans `${CLAUDE_PLUGIN_ROOT}/skills/architecture-audit/SKILL.md`. Lis-la : elle est ton plan d'audit.
+La grille de règles complète (identifiants `FE-*`, `BE-*`, `TY-*`, `CD-*`, `CFG-*`, `TE-*`, `TL-*`, commandes de détection, sévérités, exceptions connues) est dans `${CLAUDE_PLUGIN_ROOT}/skills/architecture-audit/SKILL.md`. Lis-la : elle est ton plan d'audit.
+
+Les familles `CFG-*` (options du compilateur), `TE-*` (tests) et `TL-*` (outillage) cherchent des **absences** : un outil ou une option manquante ne produit aucune erreur, le projet compile, et la règle qu'ils auraient fait respecter n'existe simplement pas. Ne les saute jamais au motif que rien ne dépasse.
 
 ## Stack de référence
 
