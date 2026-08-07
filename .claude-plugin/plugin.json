@@ -4,5 +4,8 @@
   "version": "1.0.0",
   "author": {
     "name": "Vincent Caudron"
-  }
+  },
+  "homepage": "https://github.com/Vincweb/caudron-plugin",
+  "repository": "https://github.com/Vincweb/caudron-plugin",
+  "license": "MIT"
 }
