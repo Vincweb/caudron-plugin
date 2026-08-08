@@ -9,7 +9,7 @@
       "name": "caudron-plugin",
       "source": "./",
       "description": "Architecture cible, règles de code et agents d'audit spécialisés pour les projets web Caudron",
-      "version": "1.3.0",
+      "version": "1.4.0",
       "author": {
         "name": "Vincent Caudron"
       }

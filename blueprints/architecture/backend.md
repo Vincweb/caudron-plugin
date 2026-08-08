@@ -275,6 +275,30 @@ import { validate, createResourceSchema } from '../lib/validators.js'
 - Les viewers sont bloqués sur les routes d'écriture côté serveur
 - Rate limiting plateforme Netlify (`config.rateLimit` dans `functions/api.ts`)
 
+### Un secret requis absent arrête le démarrage
+
+⚠️ **Jamais de valeur de repli sur un secret.** C'est la faute la plus grave qu'aucun outil ne détecte : elle ne casse rien, ne lève aucune alerte, et laisse l'application parfaitement fonctionnelle.
+
+```typescript
+// INTERDIT : la variable manque → les jetons sont signés avec une valeur publique,
+// présente en clair dans le dépôt. Le vault et le rôle qu'ils portent deviennent
+// forgeables par quiconque a lu le code, et rien ne l'indique nulle part.
+jwtSecret: process.env.JWT_SECRET || 'secret'
+
+// CORRECT : échouer bruyamment, au chargement du module
+const jwtSecret = process.env.JWT_SECRET
+if (!jwtSecret) throw new Error('JWT_SECRET is required')
+```
+
+La règle se décline en deux cas, et il faut trancher pour **chaque** variable :
+
+- **Requis** (secret de signature, identifiants de base, clés de stockage) → lever au démarrage. Un déploiement mal configuré doit échouer au premier appel, pas servir des jetons faibles pendant six mois.
+- **Facultatif** (une fonctionnalité qui se désactive proprement — présence temps réel, notifications push) → tester la présence et désactiver la fonctionnalité, en le disant dans la réponse ou les logs.
+
+Ce qui n'existe pas : un secret requis avec une valeur par défaut. Le repli n'est jamais « pratique en dev » — en dev aussi il masque une configuration absente, et c'est là qu'on prend l'habitude.
+
+⚠️ **Un audit de dépendances ne verra jamais ça.** C'est du code applicatif, pas une CVE : `bun audit` peut être vert et le vault ouvert à qui a lu le dépôt.
+
 ---
 
 ## Règles générales

@@ -120,7 +120,12 @@ Typage statique strict. Configuration unique à la racine du projet.
 | `noImplicitOverride` | Une méthode qui masque celle du parent sans le dire |
 | `noPropertyAccessFromIndexSignature` | `config.maybeTypo` sur un `Record<string, T>` — force `config['clé']` quand la clé n'est pas déclarée |
 
-⚠️ **`exactOptionalPropertyTypes` est le plus coûteux à adopter** sur une base existante : le pattern React `prop?: T` passé explicitement à `undefined` est partout. Sur un projet neuf il ne coûte rien. En rattrapage, l'activer en dernier, une fois les autres passés.
+⚠️ **Deux des cinq coûtent cher en rattrapage**, et pour des raisons différentes :
+
+- **`exactOptionalPropertyTypes`** : le pattern React `prop?: T` passé explicitement à `undefined` est partout. Sur un projet neuf il ne coûte rien ; en rattrapage, l'activer en dernier, une fois les autres passés.
+- **`noPropertyAccessFromIndexSignature`** : le coût n'est pas réparti, il se concentre là où du code lit des données non typées — arguments d'outils, payloads, variables d'environnement. Constaté sur une base de 300 fichiers : 940 erreurs, dont 839 dans un seul sous-système qui lisait ses arguments dans un `Record<string, unknown>`. ⚠️ **Réécrire en `args['clé']` fait taire le compilateur sans rien corriger** : la faute de frappe vaut toujours `undefined`. Le remède est de **typer** ce qui est lu — si un schéma le décrit déjà, il porte le type. Tant que ce n'est pas fait, activer l'option n'achète rien.
+
+Les trois autres (`noUncheckedIndexedAccess`, `verbatimModuleSyntax`, `noImplicitOverride`) passent souvent sans une erreur : les activer d'abord, séparément, pour savoir ce que coûte chacune.
 
 ### Règles importantes
 
@@ -402,17 +407,19 @@ Deux niveaux, et la distinction compte : `check` est rapide, tourne en boucle pe
 "check": "bun run lint && bun run typecheck && bun run test && bun run build"
 ```
 
-Lint, types, tests, build. ⚠️ **`check` ne lance ni `format`, ni `knip`, ni `security`** — un fichier mal formaté, un export mort ou une dépendance vulnérable passe donc sans bruit.
+Lint, types, tests, build. ⚠️ **`check` ne lance ni `format` ni `knip`** — un fichier mal formaté ou un export mort passe donc sans bruit.
 
 ### deep-check
 
 ```json
-"deep-check": "bun install && bun run format && bun run check && bun run knip && bun run security"
+"deep-check": "bun install && bun run format && bun run check && bun run knip"
 ```
 
-Ajoute l'installation (pour partir d'un `node_modules` à jour), le formatage, la détection de code mort et l'audit de sécurité.
+Ajoute l'installation (pour partir d'un `node_modules` à jour), le formatage et la détection de code mort.
 
-Il **ne va pas dans le hook pre-commit** : `bun i` et `bun audit` dépendent du réseau, et une réponse lente ou une faille amont bloqueraient un commit qui n'a rien à se reprocher. Sa place est avant une livraison, en pre-push, ou en CI.
+⚠️ **`security` n'y est pas** — cf. la section suivante : ce n'est pas un oubli, c'est la seule façon qu'il reste utile.
+
+Il **ne va pas dans le hook pre-commit** : `bun i` dépend du réseau, et une réponse lente bloquerait un commit qui n'a rien à se reprocher. Sa place est avant une livraison, en pre-push, ou en CI.
 
 ### security
 
@@ -420,11 +427,23 @@ Il **ne va pas dans le hook pre-commit** : `bun i` et `bun audit` dépendent du 
 "security": "bun audit"
 ```
 
-Un script qui existe mais que rien n'appelle ne protège de rien : c'est pour ça qu'il est branché dans `deep-check` et pas laissé à la discipline.
+**`bun audit` est un outil de diagnostic, pas de remédiation.** C'est la distinction qui décide où le brancher : il dit ce qui est vulnérable, il ne dit pas ce que tu peux y faire — et sur un projet qui consomme des packages internes ou un écosystème de build fourni, la réponse est souvent « rien ».
 
-⚠️ **Ne pas le mettre dans le hook pre-commit.** Une vulnérabilité transitive publiée un mardi matin bloquerait tous les commits jusqu'à ce qu'un mainteneur amont corrige — un garde-fou qui empêche de travailler finit désactivé. Sa place est dans `deep-check`, lancé délibérément.
+⚠️ **Ne le brancher dans aucune chaîne bloquante locale** — ni `check`, ni `deep-check`, ni le hook pre-commit. Une vulnérabilité transitive publiée un mardi matin, ou simplement non corrigeable, rendrait la chaîne rouge en permanence. Un garde-fou qui bloque toujours finit contourné, puis retiré, et ne sert plus le jour où il signale quelque chose de réel. Constaté : un audit qui remonte dix-huit failles dont aucune n'est corrigeable sur place ne produit aucune action, seulement l'habitude d'ignorer une sortie rouge.
 
-À savoir : `bun audit` **saute les packages qui ne viennent pas du registre par défaut**. Les dépendances internes publiées sur un registre privé ne sont donc pas couvertes — leur sécurité se vérifie chez elles, pas ici.
+**La remédiation vient de Dependabot**, qui n'ouvre une PR que lorsqu'un correctif **existe** — c'est-à-dire exactement quand il y a quelque chose à faire. `security` se lance à la main : avant une livraison, et quand une PR de mise à jour arrive, pour voir ce qu'elle referme. En CI, il peut échouer sans gêner personne (cf. « Intégration continue »).
+
+⚠️ **Le compteur additionne ce qui n'est pas comparable.** Le score d'un avis suppose le pire contexte, pas le tien. Trois surfaces à séparer avant de s'alarmer :
+
+| Surface | Exposition | Exemple |
+| ------- | ---------- | ------- |
+| Bundle client | Un attaquant qui n'est pas déjà chez toi | Une visionneuse PDF qui exécute du script sur un fichier piégé |
+| Fonction serveur | L'API, depuis Internet | Un parseur atteint par une requête |
+| Outillage de build | Ta machine, ta CI — supply chain | Un déni de service dans un parseur de globs pendant un lint |
+
+Une faille « haute » dans un parseur qui ne verra jamais l'entrée concernée ne vaut rien. Une faille « moyenne » sur un chemin réel du bundle client compte plus que dix hautes en devDependencies. Trier par surface avant de trier par sévérité.
+
+À savoir : `bun audit` **saute les packages qui ne viennent pas du registre par défaut**. Les dépendances internes publiées sur un registre privé ne sont donc pas couvertes — leur sécurité se vérifie chez elles, pas ici. Elles restent la porte par laquelle leurs propres transitives vulnérables entrent chez toi : c'est là que le correctif se pose.
 
 ### Hook pre-commit
 
@@ -449,7 +468,8 @@ Le `prepare` réinstalle les hooks après chaque `bun install`, y compris sur un
 
 1. **Développement** : `bun run dev`, `bun run check` en boucle
 2. **Commit** : le hook lance `check` — rien à faire
-3. **Avant de pousser ou de livrer** : `bun run deep-check`, qui ajoute format, knip et l'audit de sécurité
+3. **Avant de pousser ou de livrer** : `bun run deep-check`, qui ajoute format et knip
+4. **Ponctuellement** : `bun run security`, avant une livraison ou à l'arrivée d'une PR Dependabot — jamais dans une chaîne bloquante
 
 ---
 
@@ -493,13 +513,20 @@ Pour qu'il en soit un, la contrainte doit être posée là où elle s'exécute :
 
 ### Mises à jour de dépendances
 
-Un fichier `.github/dependabot.yml` (ou une config Renovate) qui ouvre les PR de sécurité automatiquement. Sans lui, `bun audit` signale une faille que personne ne va corriger : la détection existe, la remédiation dépend de la disponibilité de quelqu'un.
+**C'est le canal de remédiation du projet**, pas un confort : `bun audit` détecte, Dependabot corrige. Sans lui il ne reste qu'une liste d'avis que personne n'a le temps de traiter, et la sortie rouge devient du décor.
 
 ```yaml
 version: 2
+registries:
+  github-npm:
+    type: npm-registry
+    url: https://npm.pkg.github.com
+    token: ${{secrets.NPM_TOKEN}}
 updates:
   - package-ecosystem: npm
     directory: /
+    registries:
+      - github-npm
     schedule:
       interval: weekly
     groups:
@@ -508,6 +535,16 @@ updates:
 ```
 
 Grouper les dépendances de développement évite la pluie de PR d'une par package.
+
+⚠️ **Déclarer les registres privés, sinon les packages internes sont ignorés en silence.** Sans le bloc `registries`, Dependabot ne résout pas les `@scope/*` publiés ailleurs que sur npm — donc précisément ceux dont tu maîtrises le correctif. Même angle mort que `bun audit`, qui les saute aussi : personne ne les regarde, et c'est par eux qu'entrent leurs propres transitives.
+
+### Versions figées et versions forcées
+
+Une transitive vulnérable est souvent figée **en dessous** de ce que l'amont autorise déjà : le paquet qui la consomme déclare `^6.1.0`, le correctif est en `6.2.3`, et c'est le lockfile seul qui retient l'ancienne. Le remède est de **remonter le lockfile**, pas de forcer une version.
+
+⚠️ `bun update` ne touche que les dépendances **directes** — les transitives ne bougent pas. Il faut `bun update --latest` ou une réinstallation sans lockfile, qui emportent aussi les directes : à faire délibérément, pas au détour d'un audit.
+
+⚠️ **Un bloc `overrides` sort du contrat des paquets qui consomment la dépendance.** Il marche, y compris hors des `peerDependencies` déclarées, et c'est le problème : rien ne signale la divergence, ni au prochain bump amont, ni quand le correctif arrive par la voie normale. Si l'on en pose un, décider **du même geste ce qui le retire** — sinon il survit à la raison qui l'a créé.
 
 ---
 
@@ -533,9 +570,10 @@ jobs:
       - run: bun run security
 ```
 
-Deux points comptent ici :
+Trois points comptent ici :
 
-- **`--frozen-lockfile`** fait échouer le job si le lockfile ne correspond pas au `package.json`, au lieu de le mettre à jour en silence.
+- **`bun run security` a sa place ici et nulle part ailleurs en bloquant.** Un job rouge se regarde sans empêcher qui que ce soit de travailler, contrairement à un `deep-check` ou un hook. Si même en CI le rouge devient permanent faute de correctif disponible, sortir l'étape plutôt que la subir — et compter sur Dependabot.
+- **`--frozen-lockfile`** fait échouer le job si le lockfile ne correspond pas au `package.json`, au lieu de le mettre à jour en silence. C'est, plus que l'audit, la vraie protection supply chain : le vecteur réel des compromissions npm est un paquet substitué ou un script d'installation, pas un avis publié.
 - **`format:check` et non `deep-check`.** `deep-check` appelle `format`, c'est-à-dire `prettier --write` : en CI, il corrigerait le formatage puis jetterait le résultat, laissant passer la dérive que le job prétend bloquer. Il faut un script qui vérifie sans écrire :
 
 ```json
@@ -557,7 +595,8 @@ Deux points comptent ici :
 | Vitest | Tests unitaires + couverture (`@vitest/coverage-v8`, `jsdom`) | `bun run test` |
 | testing-library | Tests de composants React | `bun run test` |
 | Playwright | Tests E2E | `bun run test:e2e` |
-| bun audit | Dépendances vulnérables | `bun run security` |
+| bun audit | Dépendances vulnérables — **diagnostic seul**, hors des chaînes bloquantes | `bun run security` |
+| Dependabot | Remédiation : une PR quand un correctif existe | `.github/dependabot.yml` |
 | husky | Vérification automatique avant commit | `.husky/pre-commit` |
 | Drizzle Kit | Migrations DB | `bun run db:migrate` |
 | Tailwind CSS | Styling | - |
@@ -568,7 +607,7 @@ Deux points comptent ici :
 ```json
 {
   "check": "bun run lint && bun run typecheck && bun run test && bun run build",
-  "deep-check": "bun install && bun run format && bun run check && bun run knip && bun run security",
+  "deep-check": "bun install && bun run format && bun run check && bun run knip",
   "lint": "eslint .",
   "typecheck": "tsc --noEmit",
   "format": "prettier --write .",

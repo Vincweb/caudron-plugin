@@ -44,7 +44,8 @@ Sur un projet de taille non triviale, déléguer à l'agent `architecture-audito
 | FE-009 | Une page = une route | HIGH | Détecter même composant utilisé pour plusieurs routes dans `src/routes/` |
 | FE-010 | Pas de navigation dans les hooks data | MEDIUM | Chercher `useNavigate`, `navigate(`, `toast` dans `src/hooks/data/` |
 | FE-011 | Pas d'état local dans hooks data | MEDIUM | Chercher `useState` (hors queryFn) dans `src/hooks/data/` |
-| FE-012 | Services uniquement dans hooks/data | HIGH | Chercher imports `services/` dans `src/components/`, `src/pages/`, `src/layouts/` |
+| FE-012 | Services uniquement dans hooks/data | HIGH | Imports `services/` dans `src/components/`, `src/pages/`, `src/layouts/` — **séparer valeur et `import type`**, seuls les premiers couplent à l'exécution |
+| FE-013 | Pas de re-export de service dans un hook | HIGH | `export { … }` en tête d'un `hooks/data/*` qui réexporte un service : déplace l'import sans découpler, et rend FE-012 aveugle |
 
 ### Backend (BE-*)
 
@@ -56,6 +57,7 @@ Sur un projet de taille non triviale, déléguer à l'agent `architecture-audito
 | BE-004 | Pas de return type explicite | LOW | Chercher `: Promise<` dans `netlify/routes/` et `netlify/lib/` |
 | BE-005 | Filtrage par vault ID (JWT) | HIGH | Vérifier que les routes protégées utilisent `c.get('auth')` pour filtrer |
 | BE-006 | Bons codes HTTP | MEDIUM | Vérifier 201 pour POST, 204 pour DELETE dans `netlify/routes/` |
+| BE-007 | Secret requis sans valeur de repli | CRITICAL | `process.env.X \|\| '…'` ou `?? '…'` sur un secret : une variable absente fait signer avec une valeur publique et versionnée, sans rien casser ni alerter |
 
 ### Typage (TY-*)
 
@@ -95,7 +97,7 @@ Sur un projet de taille non triviale, déléguer à l'agent `architecture-audito
 | TE-001 | Framework de test unitaire | HIGH | `vitest` absent des devDependencies — tout tester en E2E laisse la logique pure sans filet |
 | TE-002 | `test` = unitaire, `test:e2e` = bout en bout | HIGH | `scripts.test` qui lance `playwright` : `check` embarque alors une suite lente exigeant un serveur |
 | TE-003 | Outil de couverture | MEDIUM | `@vitest/coverage-v8` absent des devDependencies |
-| TE-004 | Seuils de couverture qui échouent | MEDIUM | `coverage.thresholds` absent de la config Vitest — un seuil qui n'échoue pas n'est pas un seuil |
+| TE-004 | Seuils de couverture qui échouent | MEDIUM | `coverage.thresholds` absent de la config Vitest — un seuil qui n'échoue pas n'est pas un seuil. ⚠️ Sur une base existante, un seuil **sous** la cible 80/80/70 est conforme s'il est documenté comme cliquet ; ce qui échoue, c'est l'absence de seuil ou un seuil baissé pour faire passer un `check` |
 | TE-005 | Couverture ciblée sur la logique pure | LOW | `coverage.include` absent ou couvrant `src/` entier au lieu de `services/` et `lib/` |
 | TE-006 | Tests de composants | LOW | `@testing-library/react` absent alors que le projet a des composants |
 | TE-007 | Suite unitaire non vide | HIGH | Aucun fichier `*.test.ts` / `*.test.tsx` alors que `src/services/` existe |
@@ -119,14 +121,14 @@ Un outil manquant ne produit aucune erreur : le projet compile et la règle qu'i
 | TL-011 | Garde-fou de taille outillé | MEDIUM | Absence de règle `max-lines` dans `eslint.config.*` — sans elle, PR-001 et CS-004 reposent sur la relecture |
 | TL-012 | `max-lines` sans exemption | MEDIUM | Bloc de config qui remet `'max-lines': 'off'` sur un dossier — une exemption est une règle qu'on a cessé d'appliquer |
 | TL-013 | Désactivations groupées | LOW | Plus de 3 commentaires `eslint-disable` pour la même règle : elle se désactive une fois dans la config, avec sa raison |
-| TL-014 | `security` branché dans `deep-check` | MEDIUM | `scripts.security` défini mais absent de `deep-check` — un script que rien n'appelle ne protège de rien |
-| TL-015 | `security` **hors** du hook pre-commit | LOW | `.husky/pre-commit` qui lance `security` ou `deep-check` : une faille amont bloquerait tous les commits |
+| TL-014 | `security` **hors de toute chaîne bloquante locale** | MEDIUM | `scripts.check` ou `scripts.deep-check` qui contient `security`, ou `.husky/pre-commit` qui le lance : une faille non corrigeable rend la chaîne rouge en permanence, et une chaîne toujours rouge finit contournée. C'est un **diagnostic** — la remédiation est TL-021 |
+| TL-015 | `deep-check` hors du hook pre-commit | LOW | `.husky/pre-commit` qui lance `deep-check` : `bun install` dépend du réseau, le hook doit rester rapide et hors ligne |
 | TL-016 | `trailingComma: "all"` | LOW | `.prettierrc` avec `"es5"` — diffs plus bruyants pour rien |
 | TL-017 | Knip en fichier dédié avec `$schema` | LOW | Config inline dans `package.json` au lieu de `knip.json` |
 | TL-018 | `ignore` Knip justifiés | MEDIUM | Entrée dans `knip.ignore` / `ignoreDependencies` sans commentaire disant **pourquoi Knip se trompe** |
 | TL-019 | `.editorconfig` | LOW | Fichier absent à la racine |
 | TL-020 | Version du runtime figée | LOW | `engines` absent du `package.json` (ou pas de `.nvmrc` / `.node-version`) |
-| TL-021 | Mises à jour de dépendances automatisées | LOW | Ni `.github/dependabot.yml` ni config Renovate — `security` détecte, personne ne corrige |
+| TL-021 | Mises à jour de dépendances automatisées | MEDIUM | Ni `.github/dependabot.yml` ni config Renovate : c'est le **canal de remédiation**, pas un confort — sans lui `security` ne produit qu'une liste que personne ne traite. Vérifier aussi le bloc `registries` si le projet consomme un registre privé, sans quoi les packages internes sont ignorés en silence |
 | TL-022 | CI de vérification | LOW | Aucun workflow lançant `deep-check`. Facultatif en solo avec build à chaque push ; utile pour valider sur un environnement propre |
 
 ## Commandes de Détection
@@ -198,11 +200,20 @@ grep -rE "(useNavigate|navigate\(|toast\(|toast\.)" src/hooks/data/ --include="*
 grep -rE "useState\(" src/hooks/data/ --include="*.ts"
 ```
 
-### FE-012: Services uniquement dans hooks/data
+### FE-012 / FE-013 : frontière services → composants
 
 ```bash
-grep -rE "from '.*/services/" src/components/ src/pages/ src/layouts/ --include="*.ts" --include="*.tsx"
+# Les imports de VALEUR seuls : ce sont eux qui couplent à l'exécution.
+grep -rnE "from '[^']*services/" src/components/ src/pages/ src/layouts/ | grep -v ":import type"
+
+# Le compte total, pour situer la part type-only (admissible).
+grep -rnE "from '[^']*services/" src/components/ src/pages/ src/layouts/ | wc -l
+
+# FE-013 : le re-export qui rend le grep ci-dessus aveugle.
+grep -rnE "^export \{" src/hooks/
 ```
+
+⚠️ **Rapporter les deux nombres.** Un audit qui additionne `import type` et imports de valeur surestime la dette et fait rater la vraie question : d'où vient le helper, et où devrait-il vivre (cf. `frontend.md`, « Le discriminant `utils/` ou `services/` »).
 
 ### BE-001: Method chaining Hono RPC
 
@@ -265,9 +276,27 @@ grep -E "typescript-eslint|tseslint|@typescript-eslint" eslint.config.*
 ### TL-005 / TL-006 / TL-007 / TL-008 : scripts et hook
 
 ```bash
-jq -r '.scripts | to_entries[] | select(.key|test("^(check|deep-check|lint|typecheck|format|knip|test|prepare)$")) | "\(.key): \(.value)"' package.json
+jq -r '.scripts | to_entries[] | select(.key|test("^(check|deep-check|lint|typecheck|format|knip|test|security|prepare)$")) | "\(.key): \(.value)"' package.json
 ls -la .husky/ 2>/dev/null
 ```
+
+### TL-014 : `security` hors des chaînes bloquantes
+
+```bash
+# Doit être défini, et n'apparaître dans AUCUNE des trois.
+jq -r '.scripts | .check, .["deep-check"]' package.json | grep -n security
+grep -rn "security" .husky/ 2>/dev/null
+```
+
+Défini mais absent des trois = **PASS**. Présent dans `check`, `deep-check` ou le hook = FAIL.
+
+### BE-007 : secret avec valeur de repli
+
+```bash
+grep -rnE "process\.env\.[A-Z_]+ *(\|\||\?\?) *['\"]" netlify/ src/
+```
+
+⚠️ Trier ce que la commande remonte : un repli sur une **URL de développement** (`process.env.URL ?? 'http://localhost:8888'`) est légitime ; un repli sur un **secret** (signature, identifiants, clés) ne l'est jamais.
 
 ### TL-010 / TL-011 / TL-012 : preset et garde-fou de taille
 

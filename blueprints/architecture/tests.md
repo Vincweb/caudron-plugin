@@ -66,6 +66,16 @@ Le seuil porte sur **la logique pure**, pas sur `src/` entier : viser un pourcen
 
 Un seuil qui n'échoue pas le build n'est pas un seuil. `bun run test:coverage` doit sortir en erreur sous la barre.
 
+### Sur une base existante : un cliquet, pas la cible
+
+80 / 80 / 70 est la cible d'un projet qui a écrit ses tests au fur et à mesure. Posé tel quel sur une base qui part de zéro, il fait échouer `check` en permanence — donc on le retire, et il ne reste rien.
+
+Même mécanique que `max-lines` (cf. [Outils](./tools.md)) : **poser le seuil juste sous le niveau atteint, et le remonter à chaque lot de tests**. Un cliquet retient, une absence de seuil non.
+
+⚠️ Deux conditions pour que ce ne soit pas un alibi : le commentaire de la config dit **la cible et pourquoi on n'y est pas**, et l'écart vit dans le suivi des tâches avec le prochain lot nommé. Un seuil bas sans plan écrit est un seuil désactivé qui se donne un air.
+
+⚠️ **Descendre un seuil pour faire passer un `check` est le geste à ne jamais faire** : c'est le lot de tests qui manque, pas le seuil qui est trop haut. La seule baisse légitime accompagne une suppression de code testé.
+
 ## Configuration Playwright
 
 ```typescript

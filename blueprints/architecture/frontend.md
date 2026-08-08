@@ -179,6 +179,13 @@ export const useAuth = () => {
 - Pas de dépendances vers components, hooks ou contexts
 - **OBLIGATOIRE** : Utiliser le client Hono RPC typé (pas de types génériques manuels)
 
+⚠️ **Deux échappatoires à connaître — elles font passer l'audit tout en violant la règle :**
+
+- **Le re-export dans un hook.** Un `export { isStatementFile }` en tête d'un hook de données, pour qu'un composant l'atteigne « légalement », déplace l'import sans rien découpler : le composant appelle toujours le service, par un alias. Le grep sur `services/` ne le voit plus, et la frontière est percée sans trace.
+- **Le helper pur rangé dans `services/` par voisinage.** Une fonction dont un composant a besoin — décider d'une icône, composer une clé, normaliser une chaîne — atterrit dans `services/` parce que c'est là que vivent ses voisins thématiques. Elle y est mal rangée, et chaque composant qui en a besoin devient une violation. Sa place est `utils/`.
+
+Les imports **de type seuls** (`import type`) restent admissibles : ils disparaissent à la compilation et ne créent aucun couplage à l'exécution. Les distinguer dans l'audit — sinon le compte est faux et l'urgence mal placée.
+
 **Pourquoi** : L'isolation des services permet de les remplacer facilement et évite le couplage. Le client Hono RPC typé garantit l'inférence automatique des types depuis le backend.
 
 ```typescript
@@ -366,11 +373,19 @@ export type ResourceStatus = 'draft' | 'active' | 'archived'
 
 ### /utils
 
-**Rôle** : Fonctions utilitaires pures.
+**Rôle** : Fonctions utilitaires pures — **et le seul dossier hors `hooks/data/` où un composant a le droit de puiser**.
 
 **Règles** :
 - Fonctions pures, testables, sans side effects
 - Éviter d'en créer trop — privilégier les packages de la communauté
+
+**Le discriminant `utils/` ou `services/`** — c'est lui qui manque le plus souvent, et son absence produit des dizaines de violations de la règle d'import :
+
+> Ce dont dépend **le rendu d'une ligne** va dans `utils/`. Ce qui applique une **règle du domaine** va dans `services/`, et son résultat parvient au composant par un champ que le hook a calculé.
+
+`canPreview(filename, mime)` décide d'une icône : `utils/`. `expectedValue(opportunity)` applique une règle commerciale : `services/`, et le hook expose la liste enrichie (`{ ...opportunity, expectedValue }`) plutôt que la fonction. La différence n'est pas la pureté — les deux sont pures — mais **qui doit connaître la règle**.
+
+⚠️ **Enrichir plutôt qu'exposer, mais sans mélanger stocké et calculé.** Le champ ajouté par le hook ne doit jamais repartir en écriture : un `update(id, { ...entry })` persisterait le calcul dans la base. Un type dérivé nommé (`OpportunityEntry extends Opportunity`) rend la distinction lisible.
 
 ---
 
