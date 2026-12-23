@@ -106,7 +106,7 @@ hooks/utils/      contexts/
 netlify/
 ├── functions/
 │   ├── api.ts               # Point d'entrée unique Hono (path: '/api/*')
-│   └── cron.ts              # Scheduled functions (@hourly cleanup)
+│   └── cron.ts              # Scheduled functions (rappels, relances…)
 ├── routes/                  # Routes chaînables (RPC-compatible) + Zod validation
 │   ├── vault.ts, login.ts, auth.ts, invite.ts, recovery.ts
 │   ├── sync.ts, rotate-keyring.ts
@@ -133,7 +133,7 @@ netlify/
 - **Middleware** : JWT verification via `c.set('auth', payload)`
 - **DB** : Drizzle ORM, pas de raw SQL. PGlite in-memory pour les tests E2E
 - **Blobs** : Netlify Blobs en prod, Map in-memory en test (`lib/blobs.ts`)
-- **Rate limiting** : IP-based, DB-backed, délai aléatoire anti-timing
+- **Rate limiting** : plateforme Netlify, par IP (`config.rateLimit` dans `functions/api.ts`)
 
 ## Features génériques (incluses dans le template)
 
