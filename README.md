@@ -1,6 +1,8 @@
 <div align="center">
 
-<img src="docs/banner.png" alt="caudron-plugin" width="600">
+<img src="docs/banner.png" alt="" width="600">
+
+# caudron-plugin
 
 **L'architecture cible, les règles de code et les agents d'audit — dans Claude Code.**
 
@@ -85,3 +87,7 @@ Les blueprints changent ici. Après modification :
 1. Bump `version` dans `.claude-plugin/plugin.json` **et** dans l'entrée `plugins[]` de `.claude-plugin/marketplace.json` — les deux vivent côte à côte, et sans ce bump les installations existantes ne reçoivent pas la mise à jour
 2. Pousser sur `main`
 3. `/plugin marketplace update caudron` côté consommateur
+
+## Licence
+
+[MIT](LICENSE)
