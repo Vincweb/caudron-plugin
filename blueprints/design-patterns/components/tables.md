@@ -254,7 +254,7 @@ function PaginatedTable() {
 |--------------|----------|----------|
 | Pas d'état de chargement | Tableau vide pendant le chargement | Lignes skeleton |
 | Pas d'état vide | Tableau confus sans données | Message + CTA |
-| Supprimer visible directement | Risque de suppression accidentelle | Dans dropdown + confirmation |
+| Supprimer d'un simple clic | Risque de suppression accidentelle | Appui maintenu, ou menu + confirmation |
 | Actions à gauche | Incohérent avec les conventions | Actions à droite |
 | Pagination locale (useState) | Non partageable, perdu au rafraîchissement | Sync avec URL |
 | Filtres sans reset de pagination | Résultats incohérents | Retour à la page 1 |
@@ -306,8 +306,8 @@ function LeasesTable() {
 
 ### Comportement responsive (< 768px)
 
-1. Défilement horizontal avec première colonne fixe
-2. Colonnes moins importantes cachées
+1. Pas de défilement horizontal : une colonne hors de l'écran n'existe pas pour qui ne la cherche pas
+2. Colonnes moins importantes cachées, ou ligne transformée en carte (nom d'abord, état dessous, montant à droite)
 3. Filtres empilés verticalement
 
 ### Performance

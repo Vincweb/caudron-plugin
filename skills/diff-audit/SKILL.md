@@ -35,6 +35,8 @@ Ne charger que les domaines concernés par le diff :
 | ---------------- | ------- | ------ |
 | `src/hooks/`, `src/services/`, `src/contexts/`, `netlify/` | Architecture | `${CLAUDE_PLUGIN_ROOT}/skills/architecture-audit/SKILL.md` |
 | `src/components/`, `src/pages/`, `src/layouts/` | Design | `${CLAUDE_PLUGIN_ROOT}/skills/design-audit/SKILL.md` |
+| `src/integrations/crdt/`, toute écriture par `changeDoc` | Données du coffre — grille `VD-*` | `${CLAUDE_PLUGIN_ROOT}/skills/architecture-audit/SKILL.md` |
+| `index.html`, `src/sw.ts`, `src/styles/`, `src/config/navigation.ts` | Coque et app installée — grille `APP-*` | `${CLAUDE_PLUGIN_ROOT}/skills/design-audit/SKILL.md` |
 | Tout fichier TypeScript | Clean code | `${CLAUDE_PLUGIN_ROOT}/skills/clean-code-audit/SKILL.md` |
 | `tsconfig.json`, `package.json`, `eslint.config.*`, `knip.json`, `.prettierrc*`, `.husky/` | Configuration et outillage — grilles `CFG-*`, `TE-*`, `TL-*` | `${CLAUDE_PLUGIN_ROOT}/skills/architecture-audit/SKILL.md` |
 

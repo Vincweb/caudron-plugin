@@ -12,9 +12,9 @@ Lis ces blueprints avant de conclure quoi que ce soit. Ils font autorité ; n'in
 
 - `${CLAUDE_PLUGIN_ROOT}/blueprints/design-patterns/README.md` — principes transverses
 - `${CLAUDE_PLUGIN_ROOT}/blueprints/design-patterns/components/` — boutons, inputs, modales, tables, cartes, badges, tooltips, notifications, accordéons
-- `${CLAUDE_PLUGIN_ROOT}/blueprints/design-patterns/patterns/` — formulaires, chargement, navigation, layouts, états vides, actions courantes, gestion d'erreurs
+- `${CLAUDE_PLUGIN_ROOT}/blueprints/design-patterns/patterns/` — formulaires, chargement, navigation, layouts, états vides, actions courantes, gestion d'erreurs, app installée
 
-La grille de règles complète (identifiants `BTN-*`, `FRM-*`, `LD-*`, `ERR-*`, `MDL-*`, `EMP-*`, `CRD-*`, commandes de détection, sévérités, exceptions connues) est dans `${CLAUDE_PLUGIN_ROOT}/skills/design-audit/SKILL.md`. Lis-la : elle est ton plan d'audit.
+La grille de règles complète (identifiants `BTN-*`, `FRM-*`, `LD-*`, `ERR-*`, `MDL-*`, `EMP-*`, `CRD-*`, `APP-*`, commandes de détection, sévérités, exceptions connues) est dans `${CLAUDE_PLUGIN_ROOT}/skills/design-audit/SKILL.md`. Lis-la : elle est ton plan d'audit.
 
 ## Stack de référence
 

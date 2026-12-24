@@ -160,7 +160,7 @@ function ItemsListPage() {
 ### Règles responsive
 
 - **Sidebar** : Cachée sur mobile, visible sur desktop
-- **Tableaux** : Défilement horizontal sur mobile
+- **Tableaux** : Colonnes secondaires masquées, ou une ligne qui devient une carte — jamais de défilement horizontal
 - **Boutons** : Empilés verticalement sur mobile
 - **Grilles** : 1 colonne → 2 colonnes → 3 colonnes
 

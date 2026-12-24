@@ -100,7 +100,14 @@ Ces actions apparaissent fréquemment dans l'application. Elles doivent être co
 - **Variante** : Destructive
 - **Icône** : Poubelle
 - **Position** : Menu déroulant OU pied de page détail
-- **Confirmation** : **Toujours requise**
+- **Confirmation** : **Toujours requise**, sous l'une des deux formes ci-dessous
+
+| Forme | Quand |
+|-------|-------|
+| **Appui maintenu** (`ConfirmButton`) | Supprimer un élément dont la portée se lit à l'écran |
+| **Dialogue** | Le geste emporte autre chose, coupe un accès, ou demande une explication |
+
+L'appui maintenu suffit à empêcher l'accident sans interrompre. Il doit rester utilisable au clavier, et son libellé dire qu'il faut maintenir.
 
 ### Dialogue de confirmation
 
@@ -212,8 +219,7 @@ Boutons : [Rester]  [Quitter sans sauvegarder]
 
 | Anti-pattern | Problème | Solution |
 |--------------|----------|----------|
-| Supprimer sans confirmation | Suppression accidentelle | Toujours confirmer |
-| Supprimer directement visible | Action dangereuse trop accessible | Dans le menu déroulant |
+| Supprimer d'un simple clic | Suppression accidentelle | Appui maintenu ou dialogue |
 | Annuler à droite, Sauvegarder à gauche | Contraire aux conventions | Annuler à gauche, Sauvegarder à droite |
 | Pas de chargement sur action async | Double-clic | Spinner + désactivé |
 | Navigation avant fin de l'action | Perte de feedback | Attendre la fin |

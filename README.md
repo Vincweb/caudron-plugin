@@ -23,7 +23,7 @@ attendue et sait auditer le code contre elle, sans dépendre d'aucun chemin ext�
 | `/caudron-plugin:diff-audit` | **Les changements en cours** — conformité + achèvement de la tâche |
 | `/caudron-plugin:architecture-audit` | Structure, isolation des couches, inférence Hono RPC, filtrage par vault — plus rigueur du `tsconfig`, stratégie de tests et outillage |
 | `/caudron-plugin:clean-code-audit` | Nommage, fonctions, gestion d'erreurs, TypeScript strict, commentaires, code smells |
-| `/caudron-plugin:design-audit` | Boutons, formulaires, chargement, erreurs, modales, états vides, accessibilité |
+| `/caudron-plugin:design-audit` | Boutons, formulaires, chargement, erreurs, modales, états vides, app installée, accessibilité |
 
 Les trois derniers auditent un projet entier. `diff-audit` n'audite que ce qui vient d'être écrit, s'appuie sur leurs grilles pour les seuls domaines touchés, et ajoute la question qu'aucune grille ne pose : **la tâche est-elle vraiment finie ?** Sa description invite à la lancer en fin de tâche sans qu'on ait à la demander.
 
@@ -33,8 +33,8 @@ Trois auditeurs spécialisés, tous **read-only** (`Read`, `Grep`, `Glob`, `Bash
 
 | Agent | Domaine |
 | ----- | ------- |
-| `architecture-auditor` | `FE-*`, `BE-*`, `TY-*`, `CD-*`, `CFG-*` (tsconfig), `TE-*` (tests), `TL-*` (outillage) |
-| `design-auditor` | `BTN-*`, `FRM-*`, `LD-*`, `ERR-*`, `MDL-*`, `EMP-*`, `CRD-*` |
+| `architecture-auditor` | `FE-*`, `BE-*`, `VD-*` (données du coffre), `TY-*`, `CD-*`, `CFG-*` (tsconfig), `TE-*` (tests), `TL-*` (outillage) |
+| `design-auditor` | `BTN-*`, `FRM-*`, `LD-*`, `ERR-*`, `MDL-*`, `EMP-*`, `CRD-*`, `APP-*` (app installée) |
 | `clean-code-auditor` | `NM-*`, `FN-*`, `EH-*`, `TS-*`, `CM-*`, `PR-*`, `CS-*` |
 
 ### Règles
@@ -43,18 +43,18 @@ Trois auditeurs spécialisés, tous **read-only** (`Read`, `Grep`, `Glob`, `Bash
 
 ```text
 blueprints/
-├── architecture/      # frontend, backend, typing, tests, tools
+├── architecture/      # frontend, backend, vault-data, typing, tests, tools
 ├── design-patterns/   # components/ et patterns/
 ├── clean-code/        # naming, functions, error-handling, typescript, comments, principles, code-smells
 ├── web-app.md         # blueprint d'un projet web complet
-└── mcp-bridge.md
+└── mcp-bridge.md      # outils MCP : pont local et Relais
 ```
 
 Skills et agents y accèdent via `${CLAUDE_PLUGIN_ROOT}/blueprints/...`, résolu à l'exécution vers le répertoire d'installation du plugin. Un plugin ne peut pas référencer de fichiers hors de son dossier : c'est pour ça que les blueprints vivent ici et nulle part ailleurs.
 
 ## Stack visée
 
-Bun · TypeScript strict · React 19 + Vite 7 · Tailwind v4 · Hono sur Netlify Functions · Drizzle ORM · Automerge (CRDT) · TanStack Query. Code en anglais, contenu visible en français.
+Bun · TypeScript strict · React 19 + Vite 8 · Tailwind v4 · Hono sur Netlify Functions · Drizzle ORM · Automerge (CRDT) · TanStack Query. Code en anglais, contenu visible en français.
 
 Les agents signalent explicitement un projet hors stack plutôt que d'auditer contre des règles inapplicables.
 

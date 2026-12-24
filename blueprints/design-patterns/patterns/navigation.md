@@ -231,6 +231,8 @@ function ItemEditForm() {
 | `window.location.href` | Rechargement complet de page | `useNavigate()` |
 | useState pour filtres/pagination | Non partageable, perdu au refresh | useSearchParams |
 | Onglets en state local | Non bookmarkable | Routes avec NavLink |
+| Barre d'onglets qui défile de côté | Les derniers onglets sont invisibles | Libellé court et icône, ou repli dans un menu |
+| Liste d'entrées recopiée (en-tête, menu, barre) | Une page ajoutée manque quelque part | Une seule liste, `config/navigation.ts` |
 | Pas de fil d'Ariane au niveau 2+ | Perte de contexte | Fil d'Ariane obligatoire |
 | Page actuelle comme lien | Confus | Texte, pas lien |
 | Pas de vérification isDirty | Perte de données | useBlocker |
@@ -264,6 +266,8 @@ function ItemDetail() {
 ---
 
 ## Navigation mobile
+
+Une app installée sur l'écran d'accueil a sa barre du bas ([App installée](./installed-app.md)). Dans le navigateur, le menu reste en haut :
 
 1. **Cachée par défaut** sur mobile
 2. **Icône hamburger** pour ouvrir

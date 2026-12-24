@@ -34,7 +34,7 @@ Sur un projet de taille non triviale, déléguer à l'agent `design-auditor` (re
 | BTN-001 | Un seul bouton primaire par page/vue | HIGH | Chercher plusieurs `variant="default"` dans le même fichier page |
 | BTN-002 | Ordre des boutons (Annuler gauche, Primaire droite) | MEDIUM | Vérifier l'ordre des boutons dans les footers |
 | BTN-003 | État de chargement pour actions async | HIGH | Chercher `onClick` avec mutation sans `disabled={isPending}` |
-| BTN-004 | Confirmation pour actions destructives | HIGH | Chercher `variant="destructive"` avec `onClick` direct (sans dialog) |
+| BTN-004 | Confirmation pour actions destructives | HIGH | Suppression lancée par un `onClick` direct : ni `ConfirmButton` (appui maintenu), ni dialogue |
 | BTN-005 | aria-label pour boutons icônes | MEDIUM | Chercher `size="icon"` sans `aria-label` |
 
 ### Formulaires (FRM-*)
@@ -88,6 +88,21 @@ Sur un projet de taille non triviale, déléguer à l'agent `design-auditor` (re
 | -- | ----- | -------- | -------------------- |
 | CRD-001 | Padding standard p-6 | LOW | Chercher `<Card>` sans padding ou avec padding non-standard |
 | CRD-002 | Grille responsive | MEDIUM | Chercher grilles de cartes sans classes responsive (`md:grid-cols-2`) |
+
+### Coque et app installée (APP-*)
+
+Référence : `${CLAUDE_PLUGIN_ROOT}/blueprints/design-patterns/patterns/installed-app.md`. APP-003 à APP-007 ne valent que pour un projet installable (`vite-plugin-pwa`).
+
+| ID | Règle | Sévérité | Pattern de Détection |
+| -- | ----- | -------- | -------------------- |
+| APP-001 | Rien ne défile de côté | HIGH | `overflow-x-auto` ou `overflow-x-scroll` sur une barre, des onglets ou un tableau |
+| APP-002 | Une seule liste d'entrées de navigation | MEDIUM | En-tête, menu et barre du bas qui déclarent chacun leurs liens |
+| APP-003 | Un élément flottant se pose au-dessus de la barre du bas | HIGH | `fixed` avec un `bottom-<n>` en dur au lieu de `--dock` |
+| APP-004 | En-tête blanc opaque, égal à `theme-color` | MEDIUM | `bg-white/80`, `backdrop-blur` sur l'en-tête ; `theme_color` du manifeste différent de la balise `theme-color` |
+| APP-005 | Écran de chargement avant tout script | MEDIUM | `index.html` dont la racine est vide |
+| APP-006 | Mises à jour en `prompt` | HIGH | `registerType: 'autoUpdate'`, ou `sw.ts` sans écoute de `SKIP_WAITING` |
+| APP-007 | Notification touchée par message | MEDIUM | `client.navigate(` dans le service worker |
+| APP-008 | Formulaire à l'intérieur de `Modal.Body` | HIGH | `<form` entre `<Modal` et `<Modal.Header` : la fenêtre s'ouvre vide |
 
 ## Commandes de Détection
 
@@ -157,6 +172,18 @@ grep -rE "DialogTitle.*[Êê]tes-vous|DialogTitle.*[Aa]re you sure|DialogTitle.*
 grep -rE "\.length === 0.*return" src/ --include="*.tsx" | grep -v "Button\|Link\|action"
 ```
 
+### APP-001 à APP-007 : coque et app installée
+
+```bash
+grep -rnE "overflow-x-(auto|scroll)" src/ --include="*.tsx" --include="*.css"
+grep -rnE "fixed[^\"]*bottom-[0-9]" src/ --include="*.tsx"
+grep -rnE "registerType|injectRegister" vite.config.*
+grep -n "SKIP_WAITING\|client.navigate(" src/sw.ts
+grep -rn "theme-color\|theme_color" index.html public/ vite.config.* 2>/dev/null
+```
+
+⚠️ Un bloc de code ou un aperçu de fichier peut défiler de côté : c'est le contenu qui est large, pas la mise en page.
+
 ## Classification des Sévérités
 
 | Sévérité | Critères |
@@ -170,7 +197,7 @@ grep -rE "\.length === 0.*return" src/ --include="*.tsx" | grep -v "Button\|Link
 Le rapport généré doit inclure :
 
 1. **Résumé** — Totaux par sévérité
-2. **Violations par catégorie** — BTN-*, FRM-*, LD-*, ERR-*, MDL-*, EMP-*, CRD-* avec fichier, ligne, description
+2. **Violations par catégorie** — BTN-*, FRM-*, LD-*, ERR-*, MDL-*, EMP-*, CRD-*, APP-* avec fichier, ligne, description
 3. **Tâches recommandées** — Actions de remédiation priorisées
 4. **Couverture des règles** — Status PASS/FAIL par règle
 
@@ -198,3 +225,5 @@ Certaines règles nécessitent une vérification visuelle :
 2. **Ordre des boutons** — Annuler à gauche, action principale à droite
 3. **Ton des messages d'état vide** — Positif et orienté action
 4. **Grille de cartes responsive** — 1 colonne mobile, 2-3 colonnes desktop
+5. **Contraste** — 4,5:1 pour tout texte, mesuré sur le fond réel de la page
+6. **Haut de l'écran dans l'app installée** — aucune bande de couleur derrière l'heure et la batterie

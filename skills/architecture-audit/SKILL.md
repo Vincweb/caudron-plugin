@@ -18,6 +18,7 @@ Lire les blueprints de référence embarqués dans le plugin :
 - `${CLAUDE_PLUGIN_ROOT}/blueprints/architecture/frontend.md`
 - `${CLAUDE_PLUGIN_ROOT}/blueprints/architecture/backend.md`
 - `${CLAUDE_PLUGIN_ROOT}/blueprints/architecture/typing.md`
+- `${CLAUDE_PLUGIN_ROOT}/blueprints/architecture/vault-data.md` — seulement si le projet dépend de `@vincweb/crdt`
 - `${CLAUDE_PLUGIN_ROOT}/blueprints/architecture/tools.md`
 - `${CLAUDE_PLUGIN_ROOT}/blueprints/architecture/tests.md`
 
@@ -58,6 +59,24 @@ Sur un projet de taille non triviale, déléguer à l'agent `architecture-audito
 | BE-005 | Filtrage par vault ID (JWT) | HIGH | Vérifier que les routes protégées utilisent `c.get('auth')` pour filtrer |
 | BE-006 | Bons codes HTTP | MEDIUM | Vérifier 201 pour POST, 204 pour DELETE dans `netlify/routes/` |
 | BE-007 | Secret requis sans valeur de repli | CRITICAL | `process.env.X \|\| '…'` ou `?? '…'` sur un secret : une variable absente fait signer avec une valeur publique et versionnée, sans rien casser ni alerter |
+
+### Données du coffre (VD-*)
+
+Uniquement pour un projet qui dépend de `@vincweb/crdt`. Ces fautes ne lèvent aucune erreur visible : l'écran confirme, et la donnée manque.
+
+| ID | Règle | Sévérité | Pattern de Détection |
+| -- | ----- | -------- | -------------------- |
+| VD-001 | Pas d'`undefined` écrit dans un document | CRITICAL | `\|\| undefined`, `?? undefined` ou `: undefined` dans un objet écrit par `changeDoc` — toute la modification est rejetée, l'écran annonce le succès |
+| VD-002 | Un document d'entrées passe par `collection()` | HIGH | Dans `SCHEMAS`, un document indexé par identifiant déclaré par le schéma d'une seule entrée |
+| VD-003 | Pas de défaut imbriqué | HIGH | `.default({})` sur un champ **à l'intérieur** d'un document |
+| VD-004 | Une table, pas un tableau, pour un ensemble alimenté par plusieurs appareils | MEDIUM | Champ `X[]` d'un document, complété par `.push(` dans un `changeDoc` |
+| VD-005 | Une table s'écrit clé par clé | HIGH | `doc.x = { ...doc.x, … }` ou réassignation d'une table entière |
+| VD-006 | Aucune écriture partie d'un lecteur | HIGH | Écriture automatique (effet, compteur, réparation) sans garde sur le rôle |
+| VD-007 | Restaurer en nouvelles modifications | CRITICAL | Binaire de sauvegarde remis en place au lieu d'`applyState` |
+| VD-008 | Le jour courant se lit en local | MEDIUM | `toISOString().slice(0, 10)` ou `.split('T')[0]` |
+| VD-009 | Pas de `Date` construite depuis une date nue | MEDIUM | `new Date(` sur un champ `YYYY-MM-DD`, hors de `lib/dates.ts` |
+| VD-010 | `createApiApp`, jamais les routes une par une | CRITICAL | Routes de `@vincweb/api` montées à la main dans `netlify/` : la garde des invités est contournée |
+| VD-011 | `newDevice` passé à `LoginScreen` | HIGH | `<LoginScreen` sans `newDevice` : la connexion d'un nouvel appareil ne finit jamais |
 
 ### Typage (TY-*)
 
@@ -240,6 +259,17 @@ grep -rE "c\.json\(.*success" netlify/routes/ --include="*.ts"
 grep -rE "\): Promise<" netlify/routes/ netlify/lib/ --include="*.ts"
 ```
 
+### VD-001 à VD-011 : données du coffre
+
+```bash
+grep -rnE "(\|\||\?\?) undefined" src/ --include="*.ts" --include="*.tsx"
+grep -nE "\.default\(\{\}\)" src/integrations/crdt/config/schemas.ts
+grep -rnE "toISOString\(\)\.(slice|split)" src/ --include="*.ts" --include="*.tsx"
+grep -rn "<LoginScreen" -A 25 src/pages/auth/ | grep "newDevice" || echo "ABSENT"
+```
+
+⚠️ Un `|| undefined` n'est une faute que si l'objet finit dans un document : une prop React ou un paramètre d'URL est sans danger. Remonter jusqu'au `changeDoc` avant de conclure.
+
 ### TY-003: Duplication Types Frontend
 
 ```bash
@@ -364,6 +394,8 @@ Le rapport généré doit inclure :
 
 Certains patterns sont intentionnels :
 
+- Un projet bâti sur `@vincweb/api` n'a ni `netlify/routes/` ni `netlify/lib/` : BE-001 à BE-006 et TY-002 sont sans objet. BE-007 vaut toujours, dans `netlify/config/`
+- `src/lib/` et `src/utils/` désignent le même rôle ; ne pas signaler le nom
 - Types `*FormData`, `*WithRelations`, `*Props` sont autorisés dans `src/types/`
 - Les fichiers dans `src/pages/` peuvent utiliser `export default` pour React.lazy()
 - Le binary sync CRDT peut utiliser `fetchWithAuth` directement (pas TanStack Query)

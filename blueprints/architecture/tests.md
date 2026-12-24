@@ -95,11 +95,35 @@ export default defineConfig({
 })
 ```
 
-Pas de `webServer` : le serveur de dev doit être lancé séparément (`bun run dev`).
+Cette config suppose un serveur de dev lancé à part (`bun run dev`). Une app derrière une passkey le fait lancer par Playwright (cf. « Authentification »).
 
 ## Authentification
 
-Les tests utilisent un service qui obtient un JWT via l'API et l'injecte dans `localStorage` :
+### App derrière une passkey
+
+Une app zero-knowledge ne s'ouvre pas avec un jeton injecté : sans la passkey, le trousseau reste fermé et aucun écran n'a de données. Les parcours utilisent l'authenticator virtuel de Chrome (DevTools Protocol).
+
+```typescript
+await cdp.send('WebAuthn.addVirtualAuthenticator', {
+  options: {
+    protocol: 'ctap2',
+    transport: 'internal',
+    hasResidentKey: true,
+    hasUserVerification: true,
+    isUserVerified: true, // sans lui, le PRF n'est pas évalué
+    hasPrf: true, // sans lui, le trousseau ne s'ouvre pas
+  },
+})
+```
+
+- Un test qui a besoin d'un coffre déroule le **vrai** écran de création (`createVault(page)`). Chromium seulement : les autres navigateurs n'ont pas cet authenticator.
+- Le serveur de test est lancé par Playwright (`webServer`), base et fichiers **en mémoire**, avec `reuseExistingServer: false`. Réutilisé, un `bun dev` laissé ouvert ferait tourner les tests sur un coffre déjà rempli.
+- ⚠️ **L'écran ne prouve pas l'écriture** : attendre la réponse de `/api/sync/save` du document concerné, puis recharger et relire la valeur.
+- **À 375 px**, un parcours ouvre chaque page et vérifie que rien ne défile de côté. Une page ajoutée s'ajoute à sa liste.
+
+### App à jeton simple
+
+Hors zero-knowledge, un service obtient un JWT via l'API et l'injecte dans `localStorage` :
 
 ```typescript
 // tests/services/auth.ts
@@ -182,4 +206,4 @@ Garder cette suite courte est un objectif en soi : chaque parcours ajouté allon
 
 ---
 
-**Navigation** : [Index](./README.md) | [Frontend](./frontend.md) | [Backend](./backend.md) | [Typage](./typing.md) | [Outils](./tools.md)
+**Navigation** : [Index](./README.md) | [Données du coffre](./vault-data.md) | [Frontend](./frontend.md) | [Backend](./backend.md) | [Typage](./typing.md) | [Outils](./tools.md)

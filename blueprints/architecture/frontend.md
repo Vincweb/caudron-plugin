@@ -6,13 +6,15 @@ Guide d'architecture frontend React/TypeScript.
 
 ```
 src/
-├── App.tsx                  # Providers (Auth, QueryClient, Router)
-├── index.css                # Animations custom + import Tailwind
+├── App.tsx                  # Providers (QueryClient, Router, mises à jour)
+├── index.css                # Import Tailwind et styles
 ├── config/
-│   └── queryClient.ts       # TanStack Query client config
+│   ├── routes.ts            # Tous les chemins
+│   └── navigation.ts        # La liste d'entrées : en-tête, menu, barre du bas, recherche
 ├── contexts/                # React Context providers
+├── integrations/            # Câblage des paquets @vincweb/* (auth, crdt, mcp, pwa, ui)
 ├── routes/
-│   └── index.tsx            # createBrowserRouter + guards
+│   └── index.tsx            # <Routes> + <Route>, gardes par layout
 ├── layouts/                 # Layouts de page (Header/Footer + Outlet)
 ├── pages/                   # 1 page = 1 route
 │   └── auth/                # Pages d'authentification
@@ -24,7 +26,7 @@ src/
 ├── locales/
 │   └── fr-CA.ts             # Traductions (objet typé, import direct, pas de provider)
 ├── types/                   # Types frontend partagés (LIMITÉ — voir règles)
-├── utils/                   # Fonctions pures UNIQUEMENT
+├── lib/                     # Fonctions pures UNIQUEMENT (parfois nommé `utils/`)
 └── data/                    # Données statiques (JSON, constantes)
 ```
 
@@ -182,7 +184,7 @@ export const useAuth = () => {
 ⚠️ **Deux échappatoires à connaître — elles font passer l'audit tout en violant la règle :**
 
 - **Le re-export dans un hook.** Un `export { isStatementFile }` en tête d'un hook de données, pour qu'un composant l'atteigne « légalement », déplace l'import sans rien découpler : le composant appelle toujours le service, par un alias. Le grep sur `services/` ne le voit plus, et la frontière est percée sans trace.
-- **Le helper pur rangé dans `services/` par voisinage.** Une fonction dont un composant a besoin — décider d'une icône, composer une clé, normaliser une chaîne — atterrit dans `services/` parce que c'est là que vivent ses voisins thématiques. Elle y est mal rangée, et chaque composant qui en a besoin devient une violation. Sa place est `utils/`.
+- **Le helper pur rangé dans `services/` par voisinage.** Une fonction dont un composant a besoin — décider d'une icône, composer une clé, normaliser une chaîne — atterrit dans `services/` parce que c'est là que vivent ses voisins thématiques. Elle y est mal rangée, et chaque composant qui en a besoin devient une violation. Sa place est `lib/`.
 
 Les imports **de type seuls** (`import type`) restent admissibles : ils disparaissent à la compilation et ne créent aucun couplage à l'exécution. Les distinguer dans l'audit — sinon le compte est faux et l'urgence mal placée.
 
@@ -289,23 +291,20 @@ export const PropertiesPage = () => {
 - Définir toutes les routes au même endroit (`routes/index.tsx`)
 - Appliquer les guards d'authentification via layouts
 - Chaque route doit pointer vers un composant de page unique
+- Un chemin ne s'écrit jamais en dur : il vient de `config/routes.ts`
 
 ```typescript
-export const router = createBrowserRouter([
-  {
-    element: <MainLayout />,
-    children: [
-      { path: '/', element: <HomePage /> },
-      { path: '/settings', element: <SettingsPage /> },
-    ],
-  },
-  {
-    element: <AuthLayout />,
-    children: [
-      { path: '/login', element: <LoginPage /> },
-    ],
-  },
-])
+export const AppRoutes = () => (
+  <Routes>
+    <Route element={<MainLayout />}>
+      <Route path={routes.home} element={<HomePage />} />
+      <Route path={routes.settings} element={<SettingsPage />} />
+    </Route>
+    <Route element={<AuthLayout />}>
+      <Route path={routes.login} element={<LoginPage />} />
+    </Route>
+  </Routes>
+)
 ```
 
 ---
@@ -371,7 +370,18 @@ export type ResourceStatus = 'draft' | 'active' | 'archived'
 
 ---
 
-### /utils
+### /integrations
+
+**Rôle** : Brancher les paquets `@vincweb/*` sur l'app.
+
+**Règles** :
+- Une couche fine : configuration, formes des documents, providers. Aucune règle du domaine
+- Pas de fichier qui se contente de réexporter un paquet : importer directement depuis le paquet
+- Ce qui existe dans un paquet ne se réécrit pas ici. Un correctif se fait dans le paquet
+
+---
+
+### /lib
 
 **Rôle** : Fonctions utilitaires pures — **et le seul dossier hors `hooks/data/` où un composant a le droit de puiser**.
 
@@ -379,11 +389,11 @@ export type ResourceStatus = 'draft' | 'active' | 'archived'
 - Fonctions pures, testables, sans side effects
 - Éviter d'en créer trop — privilégier les packages de la communauté
 
-**Le discriminant `utils/` ou `services/`** — c'est lui qui manque le plus souvent, et son absence produit des dizaines de violations de la règle d'import :
+**Le discriminant `lib/` ou `services/`** — c'est lui qui manque le plus souvent, et son absence produit des dizaines de violations de la règle d'import :
 
-> Ce dont dépend **le rendu d'une ligne** va dans `utils/`. Ce qui applique une **règle du domaine** va dans `services/`, et son résultat parvient au composant par un champ que le hook a calculé.
+> Ce dont dépend **le rendu d'une ligne** va dans `lib/`. Ce qui applique une **règle du domaine** va dans `services/`, et son résultat parvient au composant par un champ que le hook a calculé.
 
-`canPreview(filename, mime)` décide d'une icône : `utils/`. `expectedValue(opportunity)` applique une règle commerciale : `services/`, et le hook expose la liste enrichie (`{ ...opportunity, expectedValue }`) plutôt que la fonction. La différence n'est pas la pureté — les deux sont pures — mais **qui doit connaître la règle**.
+`canPreview(filename, mime)` décide d'une icône : `lib/`. `expectedValue(opportunity)` applique une règle commerciale : `services/`, et le hook expose la liste enrichie (`{ ...opportunity, expectedValue }`) plutôt que la fonction. La différence n'est pas la pureté — les deux sont pures — mais **qui doit connaître la règle**.
 
 ⚠️ **Enrichir plutôt qu'exposer, mais sans mélanger stocké et calculé.** Le champ ajouté par le hook ne doit jamais repartir en écriture : un `update(id, { ...entry })` persisterait le calcul dans la base. Un type dérivé nommé (`OpportunityEntry extends Opportunity`) rend la distinction lisible.
 
@@ -403,6 +413,8 @@ Page → Hook (TanStack Query) → honoClient (types inférés) → API Backend
 - **État global** : Context (auth, theme)
 - **État serveur** : TanStack Query (cache, synchronisation)
 
+⚠️ Dans une app dont les données vivent dans des documents Automerge, l'état du coffre n'est pas de l'état serveur : il se lit par `useDocument`, et ses pièges sont décrits dans [Données du coffre](./vault-data.md).
+
 ### Chaîne d'import
 
 ```
@@ -414,4 +426,4 @@ hooks/utils/     contexts/
 
 ---
 
-**Navigation** : [Index](./README.md) | [Backend](./backend.md) | [Typage](./typing.md) | [Tests](./tests.md) | [Outils](./tools.md)
+**Navigation** : [Index](./README.md) | [Données du coffre](./vault-data.md) | [Backend](./backend.md) | [Typage](./typing.md) | [Tests](./tests.md) | [Outils](./tools.md)
