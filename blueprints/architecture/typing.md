@@ -208,4 +208,4 @@ export const ResourcesPage = () => {
 
 ---
 
-**Navigation** : [Index](./README.md) | [Frontend](./frontend.md) | [Backend](./backend.md) | [Tests](./tests.md) | [Outils](./tools.md)
+**Navigation** : [Index](./README.md) | [Données du coffre](./vault-data.md) | [Frontend](./frontend.md) | [Backend](./backend.md) | [Tests](./tests.md) | [Outils](./tools.md)

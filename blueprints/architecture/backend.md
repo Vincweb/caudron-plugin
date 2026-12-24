@@ -2,6 +2,8 @@
 
 Guide d'architecture backend avec Hono.js sur Netlify Functions.
 
+> **App bâtie sur `@vincweb/api`** : le paquet porte déjà tout ce qui suit. L'app n'écrit que `netlify/config/api.ts` (secrets, limites, libellés) et appelle `createApiApp`. Cette page décrit le modèle du paquet, et la forme à donner aux routes qu'un projet ajoute. ⚠️ Ne pas monter les routes du paquet une par une : `createApiApp` porte la garde qui filtre les documents d'un invité.
+
 ## Vue d'ensemble
 
 Le backend est une **single Netlify Function** Hono qui expose toutes les routes sous `/api/*`. Les routes sont chaînées (method chaining) pour permettre l'inférence de types côté frontend via Hono RPC.
@@ -316,4 +318,4 @@ Ce qui n'existe pas : un secret requis avec une valeur par défaut. Le repli n'e
 
 ---
 
-**Navigation** : [Index](./README.md) | [Frontend](./frontend.md) | [Typage](./typing.md) | [Tests](./tests.md) | [Outils](./tools.md)
+**Navigation** : [Index](./README.md) | [Données du coffre](./vault-data.md) | [Frontend](./frontend.md) | [Typage](./typing.md) | [Tests](./tests.md) | [Outils](./tools.md)

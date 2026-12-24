@@ -17,7 +17,7 @@ Patterns pour les états de chargement et le feedback visuel.
 | **Skeleton** | Chargement initial de page/section |
 | **Spinner** | Actions, boutons, petites zones |
 | **Barre de chargement** | Refetch en arrière-plan, navigation |
-| **Loader pleine page** | Démarrage initial de l'app uniquement |
+| **Loader pleine page** | Démarrage initial de l'app uniquement, écrit en dur dans `index.html` (cf. [App installée](./installed-app.md)) |
 
 ### Quand utiliser quel loader
 

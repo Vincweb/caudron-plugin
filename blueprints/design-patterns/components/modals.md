@@ -66,7 +66,7 @@ Dialog
 
 ### 1. Dialogue de confirmation
 
-**Usage :** Confirmer des actions destructives ou importantes.
+**Usage :** Confirmer des actions destructives ou importantes, quand il faut dire ce qui va arriver. Pour supprimer un simple élément, un appui maintenu suffit (cf. [Actions courantes](../patterns/common-actions.md)).
 
 **Doit contenir :**
 - Titre clair décrivant l'action
@@ -218,6 +218,12 @@ function EditModal() {
   );
 }
 ```
+
+### Pièges du `Modal` de `@vincweb/ui`
+
+- **Il ne rend que ses fentes directes** (`Modal.Header`, `Modal.Body`, `Modal.Footer`). Un `<form>` autour d'elles donne une fenêtre **vide, sans erreur**. Le formulaire vit dans `Modal.Body`, et le bouton du pied le vise par `form={id}`.
+- **Il donne le focus à son bouton de fermeture** : un `autoFocus` dans un champ est perdu. Poser le focus par une `ref`, après l'ouverture.
+- **Son `Toggle` est un bouton sans `type`** : dans un `<form>`, il l'envoie.
 
 ### Ne pas créer d'implémentations personnalisées
 

@@ -1,4 +1,27 @@
-# Pont « IA locale (MCP) » — pattern zero-knowledge
+# Outils MCP d'une app zero-knowledge
+
+Deux façons de donner les outils d'une app à une IA, sans que le serveur ne lise rien :
+
+| | Pont local | Relais |
+| --- | --- | --- |
+| Qui exécute | La page ouverte | Un appareil du coffre, toujours allumé |
+| Client | Une IA sur la même machine | Claude, en connecteur distant |
+| Paquet | `@vincweb/mcp-relay` | `@vincweb/relais` |
+| Quand | Travailler devant son écran | Travailler sans l'app ouverte |
+
+Les deux servent **les mêmes outils**.
+
+## Écrire les outils une seule fois
+
+Les outils vivent dans `src/services/assistant/` : `prompt`, `tools` (définitions), `execute`, `toolbox`. Ils reçoivent des documents bruts et une fonction d'écriture.
+
+- **Ni React, ni navigateur** dans ces fichiers : le Relais les charge sans page. Un import de `@vincweb/ui` (hors types), d'un worker ou d'IndexedDB casse son image. Un test les charge sous Node.
+- **La phrase de confirmation et l'écriture lisent les mêmes arguments.** Annoncer un changement que l'écriture ne fera pas est la pire dérive : c'est sur cette phrase que l'accord est donné.
+- **Une seule formule par écriture**, partagée avec les hooks de l'app. Réécrite, elle ferait diverger l'écran et l'assistant.
+- Un outil qui demande un navigateur (montrer une page de PDF) reste hors de la liste commune.
+- Un outil borne lui-même ce qu'il rend, et dit comment lire la suite.
+
+# Pont local
 
 Permet à une IA locale (Ollama, LM Studio, Claude Desktop/Code…) d'utiliser les
 données **déchiffrées** d'une app zero-knowledge via des outils MCP, **sans que
@@ -29,8 +52,21 @@ Client IA ─stdio(MCP)─▶ front-end ─ws /frontend─▶ DAEMON ─ws / ─
   - **`McpBridgePanel`** : panneau de réglages générique (labels + regroupement
     d'outils injectables).
 - **App** — wrappers minces, à placer dans `src/integrations/mcp/` :
-  `McpBridgeProvider` (persiste `settings.mcp` en CRDT chiffré, injecte le
+  `McpBridgeProvider` (recompose la connexion et les politiques, injecte le
   toolbox + `appId`) et un panneau qui rend `McpBridgePanel`.
+
+## Où vit la configuration
+
+⚠️ **L'état de connexion reste sur l'appareil, il n'entre pas dans `settings`.**
+
+| Donnée | Où | Pourquoi |
+| --- | --- | --- |
+| `token`, `enabled`, `relayUrl` | IndexedDB de l'appareil | Ils décrivent **une machine** |
+| `allowRead`, `allowWrite`, `disabledTools`, `notify` | `settings`, synchronisé et chiffré | Ce sont des autorisations |
+
+Synchronisé, `enabled` ferait ouvrir à un téléphone une connexion vers un port mort, et le token, secret d'appairage avec un seul relais, partirait sur tous les appareils et chez les invités.
+
+Une seule ouverture d'IndexedDB par base : deux versions concurrentes de la même base lèvent un `VersionError`.
 
 ## Posture de sécurité (non négociable)
 
@@ -55,11 +91,41 @@ Client IA ─stdio(MCP)─▶ front-end ─ws /frontend─▶ DAEMON ─ws / ─
 ## Ajouter le pont à une nouvelle app
 
 1. L'app doit exposer un `AssistantToolbox` (hook `useAssistantToolbox`).
-2. Créer `src/integrations/mcp/McpBridgeProvider.tsx` — wrapper mince qui persiste
-   `settings.mcp` en CRDT chiffré et injecte le toolbox, avec un `RELAY_APP_ID`
-   unique à l'app et ses propres labels.
+2. Créer `src/integrations/mcp/` : `connection.ts` (état de connexion, sur
+   l'appareil) et `McpBridgeProvider.tsx`, wrapper mince qui réunit connexion et
+   politiques et injecte le toolbox, avec un `RELAY_APP_ID` unique à l'app et ses
+   propres labels. Un lecteur ne connecte pas le pont.
 3. Monter `<McpBridgeProvider>` dans `MainLayout` (autour du shell).
 4. Ajouter un panneau de réglages qui rend `<McpBridgePanel appId=… labels=…
    groupTool=…/>`.
-5. Ajouter `mcp?: McpBridgeConfig` (importé de `@vincweb/ui`) à `SettingsDoc`.
+5. Ajouter à `SettingsDoc` un champ `mcp?` limité aux quatre politiques
+   (`Pick<McpBridgeConfig, …>`) : le type rend la faute impossible.
 6. Installer/lancer le relais : `vincweb-mcp-relay init --app <id> --allow-origin <origin>`.
+
+# Relais
+
+Un appareil invité dans le coffre (toute machine avec Docker), avec sa propre clé et sa copie des documents **en mémoire**. Il sert les outils en MCP distant, derrière sa propre connexion OAuth. Le Relais vit dans `@vincweb/relais` ; le dossier `agent/` de l'app n'en est que l'adaptateur (nom, schéma, toolbox, libellés).
+
+## Écrire, avec ou sans accord
+
+| Rôle d'invité | Une modification |
+| --- | --- |
+| **Lecteur** | Devient une demande scellée, que la page du propriétaire montre puis exécute par **sa** toolbox |
+| **Éditeur** | S'écrit dans la copie du Relais, puis se synchronise |
+
+- **Ce qui ne se défait pas reste une demande, même pour un éditeur** (`alwaysProposed`) : supprimer un fichier, par exemple.
+- **Lire un fichier du coffre est toujours une demande** (`askedReads`) : la page dit lequel, l'ouvre après accord, et rend son contenu dans une réponse scellée.
+- **La phrase approuvée se calcule sur l'appareil du propriétaire**, jamais à partir de ce que le Relais envoie.
+- ⚠️ **Un outil écrit sans `await`** : le Relais rassemble les écritures pendant l'appel synchrone. Attendre avant d'écrire mêlerait deux appels.
+- Une écriture acceptée répond même si la synchronisation échoue ensuite, et le dit : la redemander l'appliquerait deux fois.
+
+## Posture de sécurité
+
+- **Rien de déchiffré sur le disque.** L'historique garde le nom de l'outil, le client et l'heure, jamais les arguments ni la réponse.
+- **La clé de l'appareil est scellée au repos** : un Relais redémarré reste verrouillé jusqu'à la passkey de son propriétaire.
+- **Le conteneur ne pilote jamais Docker.** Lui donner le socket reviendrait à lui donner la machine.
+- **Révocable d'un geste** : le Relais est un invité comme un autre, il se retire de l'onglet Invitations.
+
+## Version
+
+L'image se publie à chaque mise en ligne de l'app, sur le même commit, même si `agent/` n'a pas changé. L'app publie `/version.json` ; le Relais compare et signale son retard. Un Relais en retard n'écrit pas dans un document d'un schéma plus récent.

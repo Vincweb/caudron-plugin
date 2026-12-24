@@ -626,4 +626,4 @@ Trois points comptent ici :
 
 ---
 
-**Navigation** : [Index](./README.md) | [Frontend](./frontend.md) | [Backend](./backend.md) | [Typage](./typing.md) | [Tests](./tests.md)
+**Navigation** : [Index](./README.md) | [Données du coffre](./vault-data.md) | [Frontend](./frontend.md) | [Backend](./backend.md) | [Typage](./typing.md) | [Tests](./tests.md)
