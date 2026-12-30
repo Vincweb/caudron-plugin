@@ -266,7 +266,9 @@ Le coût est réel — `strictTypeChecked` remonte beaucoup sur une base existan
 
 - **Partir d'un `tsc` à zéro erreur, après un `bun install` frais.** Un type introuvable vaut `any`, et chaque `any` déclenche des `no-unsafe-*` en cascade : des `node_modules` périmés ont fait passer une app de 113 à 335 signalements.
 - **Regarder la répartition avant le total.** Sur une base de 280 fichiers, 509 des 730 signalements venaient de deux règles sans gravité : `no-confusing-void-expression`, que `--fix` corrige, et `restrict-template-expressions` sur des nombres.
+- ⚠️ **Admettre les nombres dans un gabarit demande de redire toutes les options.** `{ allowNumber: true }` seul rend aux autres leurs défauts, qui acceptent `undefined` et `any` : la règle ne signale presque plus rien. Écrire `{ allowAny: false, allowBoolean: false, allowNever: false, allowNullish: false, allowNumber: true, allowRegExp: false }`.
 - **Commencer par ce qui cache des bugs** : `no-floating-promises`, `no-misused-promises`, `react-hooks/*`, `no-base-to-string`.
+- ⚠️ **Ne pas retirer une garde sur une donnée venue d'ailleurs** parce que `no-unnecessary-condition` la dit inutile. Document du coffre écrit par une ancienne version, réseau, fichier importé : le type promet une valeur que la donnée n'a pas toujours. Garder la garde, et plafonner.
 - **Plafonner ce qui reste.** Passer la règle en `warn` et fixer `--max-warnings` au nombre constaté : aucun nouveau cas n'entre, et le nombre se baisse à chaque correction. Un `off` laisserait tout entrer.
 
 ### Désactiver une règle
