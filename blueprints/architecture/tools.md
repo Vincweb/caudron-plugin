@@ -17,7 +17,8 @@ Outils de qualité de code
 └── TypeScript         # Vérification des types
 
 Garde-fou
-└── husky              # Lance la vérification avant chaque commit
+├── CI sur chaque PR   # Lance la vérification sur un environnement propre
+└── husky              # Facultatif : la lance aussi avant chaque commit
 
 Outils d'environnement
 └── dotenvx            # Gestion des variables d'environnement
@@ -100,41 +101,48 @@ Typage statique strict. Configuration unique à la racine du projet.
     "noFallthroughCasesInSwitch": true,
     "noImplicitReturns": true,
     "noUncheckedIndexedAccess": true,
-    "exactOptionalPropertyTypes": true,
     "verbatimModuleSyntax": true,
-    "noImplicitOverride": true,
-    "noPropertyAccessFromIndexSignature": true
+    "noImplicitOverride": true
   }
 }
 ```
 
 ### Ce que `strict: true` ne couvre pas
 
-`strict` est un raccourci pour huit options. Les cinq ci-dessous n'en font pas partie, et ce sont elles qui attrapent les bugs que le typage « strict » laisse passer :
+`strict` est un raccourci pour huit options. Les cinq ci-dessous n'en font pas partie, et attrapent des bugs que le typage « strict » laisse passer. Trois sont attendues, deux sont facultatives :
 
 | Option | Ce qu'elle attrape |
 | ------ | ------------------ |
 | `noUncheckedIndexedAccess` | `arr[0]` typé `T` alors que le tableau peut être vide, `map[clé]` supposée présente. Le plus rentable des cinq. |
-| `exactOptionalPropertyTypes` | `prop?: T` assigné à `undefined` explicitement — distingue « absente » de « présente et vide » |
+| `exactOptionalPropertyTypes` (facultative) | `prop?: T` assigné à `undefined` explicitement — distingue « absente » de « présente et vide » |
 | `verbatimModuleSyntax` | Impose `import type` pour les types : plus d'import de valeur effacé au build, ni d'effet de bord silencieusement supprimé |
 | `noImplicitOverride` | Une méthode qui masque celle du parent sans le dire |
-| `noPropertyAccessFromIndexSignature` | `config.maybeTypo` sur un `Record<string, T>` — force `config['clé']` quand la clé n'est pas déclarée |
+| `noPropertyAccessFromIndexSignature` (facultative) | `config.maybeTypo` sur un `Record<string, T>` — force `config['clé']` quand la clé n'est pas déclarée |
 
-⚠️ **Deux des cinq coûtent cher en rattrapage**, et pour des raisons différentes :
+**Deux sont facultatives, parce qu'elles coûtent cher en rattrapage**, et pour des raisons différentes. Les activer sur un projet neuf si l'on y tient ; ailleurs, leur absence n'est pas un défaut :
 
 - **`exactOptionalPropertyTypes`** : le pattern React `prop?: T` passé explicitement à `undefined` est partout. Sur un projet neuf il ne coûte rien ; en rattrapage, l'activer en dernier, une fois les autres passés.
 - **`noPropertyAccessFromIndexSignature`** : le coût n'est pas réparti, il se concentre là où du code lit des données non typées — arguments d'outils, payloads, variables d'environnement. Constaté sur une base de 300 fichiers : 940 erreurs, dont 839 dans un seul sous-système qui lisait ses arguments dans un `Record<string, unknown>`. ⚠️ **Réécrire en `args['clé']` fait taire le compilateur sans rien corriger** : la faute de frappe vaut toujours `undefined`. Le remède est de **typer** ce qui est lu — si un schéma le décrit déjà, il porte le type. Tant que ce n'est pas fait, activer l'option n'achète rien.
 
-Les trois autres (`noUncheckedIndexedAccess`, `verbatimModuleSyntax`, `noImplicitOverride`) passent souvent sans une erreur : les activer d'abord, séparément, pour savoir ce que coûte chacune.
+Les trois attendues (`noUncheckedIndexedAccess`, `verbatimModuleSyntax`, `noImplicitOverride`) passent souvent sans une erreur : les activer d'abord, séparément, pour savoir ce que coûte chacune.
 
 ### Règles importantes
 
 - **Une seule config** à la racine — pas de `tsconfig.app.json` / `tsconfig.node.json` séparés : deux configs divergent, et c'est celle qu'on ne lit pas qui laisse passer.
+- **`include` liste tout ce qui contient du TypeScript** : front, serveur (`netlify`, ou `backend` et `amplify`), Relais, tests, configs. Un dossier oublié n'est vérifié ni par `tsc`, ni par le lint typé, et rien ne le signale.
 - **Inférence privilégiée** : voir [Stratégie de typage](./typing.md)
 
 ```bash
 bun run typecheck   # Vérification des types (tsc --noEmit)
 ```
+
+### Paquet publié : la seule exception à la config unique
+
+Un paquet qui émet ses types garde `include: ["src"]`, sinon ses tests partiraient dans `dist`. Les tests ont alors leur propre `tests/tsconfig.json`, qui étend celui de la racine.
+
+⚠️ **Ce second fichier ne sert que si `check` le lance** : `"typecheck:tests": "tsc --noEmit -p tests/tsconfig.json"`. Vitest et `bun test` effacent les types sans les lire. Constaté : des tests verts qui importaient un type inexistant.
+
+⚠️ **Deux options changent ce qui est publié** : `noUncheckedIndexedAccess` peut ajouter `| undefined` à un type inféré exporté, `verbatimModuleSyntax` peut laisser un `import "zod"` là où il ne restait rien. Comparer `dist` avant et après, et monter la version s'il bouge.
 
 ---
 
@@ -156,7 +164,8 @@ import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist', '.netlify']),
+  // `.claude` abrite les worktrees : sans lui, ESLint lirait une copie du dépôt par worktree.
+  globalIgnores(['dist', 'dist-amplify', '.amplify', '.netlify', '.claude', 'coverage']),
   {
     files: ['**/*.{js,jsx}'],
     extends: [
@@ -190,6 +199,13 @@ export default defineConfig([
       },
     },
     rules: {
+      // Même détection que `verbatimModuleSyntax`, mais corrigée par `--fix`.
+      '@typescript-eslint/consistent-type-imports': 'error',
+      // Même convention que `noUnusedParameters`, qui exempte déjà le préfixe `_`.
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { argsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' },
+      ],
       // Un fichier plus long qu'un écran de lecture est presque toujours
       // plusieurs fichiers. Lignes brutes — ni `skipComments` ni
       // `skipBlankLines` : le nombre signalé est celui de `wc -l`, donc
@@ -198,7 +214,13 @@ export default defineConfig([
     },
   },
   {
-    files: ['netlify/**/*.{js,ts}'],
+    // Une fixture Playwright reçoit un `use()` que la règle prend pour celui de React.
+    files: ['tests/e2e/**'],
+    rules: { 'react-hooks/rules-of-hooks': 'off' },
+  },
+  {
+    // Le code serveur : garder les dossiers que le projet possède.
+    files: ['{netlify,backend,amplify}/**/*.{js,ts}'],
     languageOptions: {
       globals: globals.node,
     },
@@ -206,16 +228,48 @@ export default defineConfig([
 ])
 ```
 
+Avec `@vincweb/crdt`, ajouter `'@typescript-eslint/no-dynamic-delete': 'off'` : `delete doc[clé]` est la façon dont Automerge retire une entrée, et un document ne peut pas contenir la `Map` que la règle recommande.
+
 ```bash
-bun add --dev typescript-eslint
-bun run lint   # Lint tout le projet
+bun add --dev typescript-eslint eslint-plugin-react-hooks eslint-plugin-react-refresh
+bun run lint   # eslint . --max-warnings 0
 ```
+
+**`--max-warnings 0`** : sans lui, un avertissement ne fait rien échouer. `react-hooks/exhaustive-deps` n'est qu'un avertissement par défaut.
+
+### Vérifier que le lint lit vraiment le code
+
+Un lint vert ne prouve rien tant qu'on ne sait pas ce qu'il a lu. Demander à ESLint la config d'un vrai composant :
+
+```bash
+bunx eslint --print-config src/App.tsx | jq -c '[.rules["react-hooks/rules-of-hooks", "@typescript-eslint/no-floating-promises"][0]]'
+```
+
+| Réponse | Sens |
+| ------- | ---- |
+| `[2,2]` | Conforme |
+| Erreur de `jq` (ESLint a répondu `undefined`) | Aucun bloc ne couvre les `.tsx` : le projet n'est pas linté |
+| `[null,…]` | Les règles des Hooks manquent, souvent posées sur `{js,jsx}` seulement |
+| `[…,null]` | Preset non typé : les promesses oubliées passent |
+
+Lire la sévérité, pas la présence : une règle à `off` figure aussi dans la réponse, avec `0`.
+
+Constaté sur une app en service : `eslint .` vert depuis des mois, un seul fichier lu, `eslint.config.js` lui-même.
 
 ### Pourquoi `strictTypeChecked`
 
 C'est le niveau qui exige le **type checker**, pas seulement l'analyse syntaxique : il trouve les `await` oubliés, les promesses non gérées, les comparaisons toujours vraies, les `any` qui se propagent. `recommended` seul les laisse tous passer. `projectService: true` fournit le programme TypeScript sans avoir à lister les `tsconfig` à la main.
 
 Le coût est réel — `strictTypeChecked` remonte beaucoup sur une base existante. C'est le prix d'une seule fois.
+
+### Rattraper une base existante
+
+- **Partir d'un `tsc` à zéro erreur, après un `bun install` frais.** Un type introuvable vaut `any`, et chaque `any` déclenche des `no-unsafe-*` en cascade : des `node_modules` périmés ont fait passer une app de 113 à 335 signalements.
+- **Regarder la répartition avant le total.** Sur une base de 280 fichiers, 509 des 730 signalements venaient de deux règles sans gravité : `no-confusing-void-expression`, que `--fix` corrige, et `restrict-template-expressions` sur des nombres.
+- ⚠️ **Admettre les nombres dans un gabarit demande de redire toutes les options.** `{ allowNumber: true }` seul rend aux autres leurs défauts, qui acceptent `undefined` et `any` : la règle ne signale presque plus rien. Écrire `{ allowAny: false, allowBoolean: false, allowNever: false, allowNullish: false, allowNumber: true, allowRegExp: false }`.
+- **Commencer par ce qui cache des bugs** : `no-floating-promises`, `no-misused-promises`, `react-hooks/*`, `no-base-to-string`.
+- ⚠️ **Ne pas retirer une garde sur une donnée venue d'ailleurs** parce que `no-unnecessary-condition` la dit inutile. Document du coffre écrit par une ancienne version, réseau, fichier importé : le type promet une valeur que la donnée n'a pas toujours. Garder la garde, et plafonner.
+- **Plafonner ce qui reste.** Passer la règle en `warn` et fixer `--max-warnings` au nombre constaté : aucun nouveau cas n'entre, et le nombre se baisse à chaque correction. Un `off` laisserait tout entrer.
 
 ### Désactiver une règle
 
@@ -229,7 +283,7 @@ Outillée, la règle échoue au lint et se corrige tout de suite ; écrite dans 
 
 Le seuil de **300** est un plancher dur, pas une cible. Les grilles de clean code visent plus bas — 200 pour un fichier, 150 pour un composant — parce que l'outil bloque le pire pendant que la revue pousse vers le mieux. Un fichier qui approche 300 est déjà un fichier à découper.
 
-Sur une base existante qui dépasse largement, poser le seuil au maximum constaté et le descendre par paliers vaut mieux que de désactiver la règle : un cliquet retient, une exemption non.
+Sur une base existante qui dépasse largement, poser le seuil au maximum constaté et le descendre par paliers vaut mieux que de désactiver la règle : un cliquet retient, une exemption non. Un dossier très au-dessus des autres reçoit **son propre plafond**, au maximum constaté, plutôt que de relever celui de tout le projet.
 
 ---
 
@@ -399,7 +453,7 @@ Framework CSS utility-first. La v4 utilise `@tailwindcss/vite` comme plugin Vite
 
 ## Scripts de vérification
 
-Deux niveaux, et la distinction compte : `check` est rapide, tourne en boucle pendant le développement et c'est **lui** que le hook pre-commit lance ; `deep-check` est complet et se lance délibérément, avant une livraison ou en intégration continue.
+Deux niveaux, et la distinction compte : `check` est rapide, tourne en boucle pendant le développement et c'est **lui** que le hook pre-commit lance ; `deep-check` est complet et se lance délibérément, avant une livraison. En intégration continue, `format:check` le remplace (cf. « Intégration continue »).
 
 ### check
 
@@ -447,7 +501,7 @@ Une faille « haute » dans un parseur qui ne verra jamais l'entrée concernée 
 
 ### Hook pre-commit
 
-Le « lancer la vérification avant de commiter » n'est une règle que s'il est automatique. Un workflow qui repose sur la discipline finit par produire des commits qui ne compilent pas.
+La vérification n'est une règle que si elle est automatique. **Il en faut une, pas deux** : une CI sur chaque PR suffit, et le hook devient alors facultatif. Un projet sans CI, ou où l'on pousse directement sur `main`, a besoin du hook.
 
 ```bash
 bun add --dev husky
@@ -467,7 +521,7 @@ Le `prepare` réinstalle les hooks après chaque `bun install`, y compris sur un
 ### Workflow
 
 1. **Développement** : `bun run dev`, `bun run check` en boucle
-2. **Commit** : le hook lance `check` — rien à faire
+2. **Commit** : `bun run check` avant, ou le hook s'en charge
 3. **Avant de pousser ou de livrer** : `bun run deep-check`, qui ajoute format et knip
 4. **Ponctuellement** : `bun run security`, avant une livraison ou à l'arrivée d'une PR Dependabot — jamais dans une chaîne bloquante
 
@@ -529,12 +583,17 @@ updates:
       - github-npm
     schedule:
       interval: weekly
+    ignore:
+      # typescript-eslint exige `typescript <6.1.0` : TypeScript 7 fait échouer tout le lint.
+      # À retirer quand sa peerDependency l'accepte.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
     groups:
       dev-dependencies:
         dependency-type: development
 ```
 
-Grouper les dépendances de développement évite la pluie de PR d'une par package.
+Grouper les dépendances de développement évite la pluie de PR d'une par package. Le revers : une seule version incompatible bloque les autres. D'où `ignore`, toujours avec ce qui permettra de le retirer.
 
 ⚠️ **Déclarer les registres privés, sinon les packages internes sont ignorés en silence.** Sans le bloc `registries`, Dependabot ne résout pas les `@scope/*` publiés ailleurs que sur npm — donc précisément ceux dont tu maîtrises le correctif. Même angle mort que `bun audit`, qui les saute aussi : personne ne les regarde, et c'est par eux qu'entrent leurs propres transitives.
 
@@ -550,7 +609,7 @@ Une transitive vulnérable est souvent figée **en dessous** de ce que l'amont a
 
 ## Intégration continue
 
-Facultatif quand on développe seul et que l'hébergeur build à chaque push : le hook pre-commit couvre déjà l'essentiel. Elle devient utile à plusieurs, ou pour vérifier sur un environnement propre — un `node_modules` local peut cacher une dépendance oubliée du `package.json`.
+C'est le garde-fou par défaut d'un projet qui passe par des PR. Elle vérifie sur un environnement propre — un `node_modules` local peut cacher une dépendance oubliée du `package.json`, ou des paquets périmés.
 
 Un workflow suffit :
 
@@ -597,7 +656,7 @@ Trois points comptent ici :
 | Playwright | Tests E2E | `bun run test:e2e` |
 | bun audit | Dépendances vulnérables — **diagnostic seul**, hors des chaînes bloquantes | `bun run security` |
 | Dependabot | Remédiation : une PR quand un correctif existe | `.github/dependabot.yml` |
-| husky | Vérification automatique avant commit | `.husky/pre-commit` |
+| husky | Vérification avant commit — facultatif avec une CI de PR | `.husky/pre-commit` |
 | Drizzle Kit | Migrations DB | `bun run db:migrate` |
 | Tailwind CSS | Styling | - |
 | dotenvx | Variables env | - |
@@ -608,7 +667,7 @@ Trois points comptent ici :
 {
   "check": "bun run lint && bun run typecheck && bun run test && bun run build",
   "deep-check": "bun install && bun run format && bun run check && bun run knip",
-  "lint": "eslint .",
+  "lint": "eslint . --max-warnings 0",
   "typecheck": "tsc --noEmit",
   "format": "prettier --write .",
   "format:check": "prettier --check .",
@@ -617,8 +676,7 @@ Trois points comptent ici :
   "test": "vitest run",
   "test:watch": "vitest",
   "test:coverage": "vitest run --coverage",
-  "test:e2e": "playwright test",
-  "prepare": "husky"
+  "test:e2e": "playwright test"
 }
 ```
 

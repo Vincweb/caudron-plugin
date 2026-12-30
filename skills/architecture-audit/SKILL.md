@@ -103,11 +103,12 @@ Uniquement pour un projet qui dépend de `@vincweb/crdt`. Ces fautes ne lèvent 
 | CFG-001 | `strict: true` | CRITICAL | `compilerOptions.strict` absent ou `false` |
 | CFG-002 | `noUncheckedIndexedAccess` | HIGH | Option absente — `arr[0]` et `map[clé]` sont typés comme toujours présents |
 | CFG-003 | `verbatimModuleSyntax` | MEDIUM | Option absente — les `import type` ne sont pas imposés |
-| CFG-004 | `exactOptionalPropertyTypes` | MEDIUM | Option absente — `prop?: T` et `T \| undefined` restent confondus |
+| CFG-004 | `exactOptionalPropertyTypes` | INFO | Facultative : à mentionner si elle est active, jamais à reprocher |
 | CFG-005 | `noImplicitOverride` | LOW | Option absente |
-| CFG-006 | `noPropertyAccessFromIndexSignature` | LOW | Option absente |
+| CFG-006 | `noPropertyAccessFromIndexSignature` | INFO | Facultative, comme CFG-004 |
 | CFG-007 | `noUnusedLocals` + `noUnusedParameters` + `noImplicitReturns` + `noFallthroughCasesInSwitch` | MEDIUM | L'une des quatre absente |
-| CFG-008 | Config unique à la racine | MEDIUM | Présence de `tsconfig.app.json` / `tsconfig.node.json` — deux configs divergent |
+| CFG-008 | Config unique à la racine | MEDIUM | Présence de `tsconfig.app.json` / `tsconfig.node.json` — deux configs divergent. Exception : `tests/tsconfig.json` et `tsconfig.build.json` d'un paquet publié |
+| CFG-009 | Tout le TypeScript est vérifié | HIGH | Dossier contenant des `.ts` absent d'`include`, tests compris, sans script `typecheck:tests` lancé par `check` — les lanceurs de tests effacent les types sans les lire |
 
 ### Tests (TE-*)
 
@@ -128,17 +129,17 @@ Un outil manquant ne produit aucune erreur : le projet compile et la règle qu'i
 | ID | Règle | Sévérité | Pattern de Détection |
 | -- | ----- | -------- | -------------------- |
 | TL-001 | ESLint configuré | HIGH | Absence de `eslint.config.*` à la racine, ou `eslint` absent des devDependencies |
-| TL-002 | Linting TypeScript typé actif | HIGH | `eslint.config.*` sans `typescript-eslint` / `tseslint` — **lire la config, pas le `package.json`** : le package installé mais non branché ne lint rien |
+| TL-002 | Linting TypeScript typé actif | HIGH | `eslint.config.*` sans `typescript-eslint` / `tseslint` — **lire la config, pas le `package.json`** : le package installé mais non branché ne lint rien. Confirmer par `--print-config` sur un `.tsx` |
 | TL-003 | Prettier configuré | MEDIUM | Absence de `.prettierrc*` / clé `prettier`, ou `prettier` absent des devDependencies |
 | TL-004 | Knip pour le code mort | MEDIUM | `knip` absent des devDependencies, ou absence de `knip.json` / clé `knip` |
 | TL-005 | Script `check` | HIGH | `scripts.check` absent du `package.json` |
 | TL-006 | `check` couvre lint + types + build + tests | MEDIUM | `scripts.check` qui n'enchaîne pas `lint`, `typecheck`, `build` et `test` |
 | TL-007 | Script `deep-check` | MEDIUM | `scripts.deep-check` absent — il ajoute `format` et `knip`, que `check` ne lance pas |
-| TL-008 | Vérification automatique avant commit | MEDIUM | Absence de `.husky/pre-commit` (ou équivalent), ou `scripts.prepare` sans `husky` |
+| TL-008 | Vérification automatique | MEDIUM | Ni workflow de PR lançant `check`, ni `.husky/pre-commit` : il en faut un des deux. Un hook présent avec `scripts.prepare` sans `husky` ne s'installe jamais |
 | TL-009 | Formateur Tailwind | LOW | `prettier-plugin-tailwindcss` absent alors que le projet utilise Tailwind |
 | TL-010 | Preset `strictTypeChecked` | HIGH | `tseslint.configs.*` étendu autrement qu'en `strictTypeChecked`. ⚠️ `js.configs.recommended` fait partie de la config attendue — ne pas le confondre |
 | TL-011 | Garde-fou de taille outillé | MEDIUM | Absence de règle `max-lines` dans `eslint.config.*` — sans elle, PR-001 et CS-004 reposent sur la relecture |
-| TL-012 | `max-lines` sans exemption | MEDIUM | Bloc de config qui remet `'max-lines': 'off'` sur un dossier — une exemption est une règle qu'on a cessé d'appliquer |
+| TL-012 | `max-lines` sans exemption | MEDIUM | Bloc de config qui remet `'max-lines': 'off'` sur un dossier — une exemption est une règle qu'on a cessé d'appliquer. Un plafond propre au dossier est conforme |
 | TL-013 | Désactivations groupées | LOW | Plus de 3 commentaires `eslint-disable` pour la même règle : elle se désactive une fois dans la config, avec sa raison |
 | TL-014 | `security` **hors de toute chaîne bloquante locale** | MEDIUM | `scripts.check` ou `scripts.deep-check` qui contient `security`, ou `.husky/pre-commit` qui le lance : une faille non corrigeable rend la chaîne rouge en permanence, et une chaîne toujours rouge finit contournée. C'est un **diagnostic** — la remédiation est TL-021 |
 | TL-015 | `deep-check` hors du hook pre-commit | LOW | `.husky/pre-commit` qui lance `deep-check` : `bun install` dépend du réseau, le hook doit rester rapide et hors ligne |
@@ -148,7 +149,10 @@ Un outil manquant ne produit aucune erreur : le projet compile et la règle qu'i
 | TL-019 | `.editorconfig` | LOW | Fichier absent à la racine |
 | TL-020 | Version du runtime figée | LOW | `engines` absent du `package.json` (ou pas de `.nvmrc` / `.node-version`) |
 | TL-021 | Mises à jour de dépendances automatisées | MEDIUM | Ni `.github/dependabot.yml` ni config Renovate : c'est le **canal de remédiation**, pas un confort — sans lui `security` ne produit qu'une liste que personne ne traite. Vérifier aussi le bloc `registries` si le projet consomme un registre privé, sans quoi les packages internes sont ignorés en silence |
-| TL-022 | CI de vérification | LOW | Aucun workflow lançant `deep-check`. Facultatif en solo avec build à chaque push ; utile pour valider sur un environnement propre |
+| TL-022 | CI de vérification | LOW | Aucun workflow de PR lançant `format:check`, `check` et `knip`. Pas `deep-check` : il réécrit les fichiers au lieu de signaler l'écart |
+| TL-023 | Règles des Hooks actives sur les `.tsx` | HIGH | `react-hooks/rules-of-hooks` absent de `--print-config` sur un composant — cas typique : `reactHooks` étendu dans le seul bloc `{js,jsx}`, ou paquet de composants sans le plugin |
+| TL-024 | Un avertissement fait échouer le lint | MEDIUM | `scripts.lint` sans `--max-warnings` — `exhaustive-deps` n'est qu'un avertissement. Un plafond au-dessus de 0 est conforme s'il est documenté comme cliquet |
+| TL-025 | TypeScript compatible avec `typescript-eslint` | MEDIUM | Version de `typescript` hors de la `peerDependencies` de `typescript-eslint`, ou Dependabot qui la propose sans `ignore` |
 
 ## Commandes de Détection
 
@@ -303,6 +307,15 @@ jq -r '[.devDependencies,.dependencies|objects|keys[]]|map(select(test("eslint|p
 grep -E "typescript-eslint|tseslint|@typescript-eslint" eslint.config.*
 ```
 
+### TL-002 / TL-010 / TL-023 : ce que le lint lit vraiment
+
+```bash
+f=$(git ls-files 'src/*.tsx' | head -1)   # sous src/ : les tests E2E coupent la règle exprès
+bunx eslint --print-config "$f" | jq -c '[.rules["react-hooks/rules-of-hooks", "@typescript-eslint/no-floating-promises"][0]]'
+```
+
+`[2,2]` = conforme. `null` ou `0` = règle absente ou coupée. Erreur de `jq` = ESLint a répondu `undefined`, le fichier n'est pas linté.
+
 ### TL-005 / TL-006 / TL-007 / TL-008 : scripts et hook
 
 ```bash
@@ -336,7 +349,7 @@ grep -nE "tseslint\.configs\.[a-zA-Z]+" eslint.config.*
 grep -nE "max-lines" eslint.config.*        # présence, seuil, et tout 'off'
 ```
 
-### CFG-001 à CFG-008 : options du compilateur
+### CFG-001 à CFG-009 : options du compilateur
 
 ```bash
 jq -r '.compilerOptions | to_entries[] | select(.key|test("strict|noUnused|noImplicit|noUnchecked|exactOptional|noFallthrough|verbatim|noProperty")) | "\(.key)=\(.value)"' tsconfig.json
